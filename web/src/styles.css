@@ -574,6 +574,13 @@ button {
   background: linear-gradient(90deg, var(--accent), #ecffaf);
 }
 
+.analyze-timer {
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin: 4px 0 0;
+}
+
 .analysis-list {
   display: flex;
   flex-direction: column;

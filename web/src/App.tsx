@@ -39,6 +39,7 @@ export default function App() {
   const [result, setResult] = useState<DetectionResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [copied, setCopied] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
 
   const copySearchQuery = (query: string) => {
     navigator.clipboard.writeText(query).then(() => {
@@ -78,6 +79,13 @@ export default function App() {
     };
   }, [imageUrl]);
 
+  // Счётчик секунд на экране анализа
+  useEffect(() => {
+    if (screen !== 'analyze') return;
+    const interval = setInterval(() => setElapsedSec((s) => s + 1), 1000);
+    return () => clearInterval(interval);
+  }, [screen]);
+
   const stepProgress = useMemo(() => (screen === 'analyze' ? 66 : 0), [screen]);
 
   const pickImage = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -92,6 +100,7 @@ export default function App() {
   };
 
   const startAnalysis = async () => {
+    setElapsedSec(0);
     setScreen('analyze');
 
     // Fallback мок — только если бэкенд недоступен
@@ -270,6 +279,7 @@ export default function App() {
         <div className="progress-shell">
           <div className="progress-bar" style={{ width: `${stepProgress}%` }} />
         </div>
+        <p className="analyze-timer">Анализируем... {elapsedSec}с</p>
         <div className="analysis-list">
           {analysisSteps.map((step, index) => (
             <div key={step} className={index < 2 ? 'analysis-item active' : 'analysis-item'}>
