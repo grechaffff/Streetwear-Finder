@@ -38,6 +38,14 @@ export default function App() {
   const [isBrandsOpen, setIsBrandsOpen] = useState(false);
   const [result, setResult] = useState<DetectionResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string>('');
+  const [copied, setCopied] = useState(false);
+
+  const copySearchQuery = (query: string) => {
+    navigator.clipboard.writeText(query).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
 
   // dev-only: переключатель сценария для превью без фото
   const [devMode, setDevMode] = useState<'success' | 'low'>('success');
@@ -306,22 +314,17 @@ export default function App() {
           <div className="section-heading">
             <div>
               <p className="eyebrow">Поиск на маркетплейсах</p>
-              <h3>Запросы для поиска</h3>
+              <h3>Поисковый запрос</h3>
             </div>
           </div>
-          <div className="search-query-list">
-            {activeResult.searchQueries.map((q, i) => (
-              <a
-                key={i}
-                className="search-query-chip"
-                href={`https://www.grailed.com/search?query=${encodeURIComponent(q)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {q}
-              </a>
-            ))}
-          </div>
+          <p className="search-query-text">{activeResult.searchQueries[0]}</p>
+          <button
+            type="button"
+            className={copied ? 'copy-button copied' : 'copy-button'}
+            onClick={() => copySearchQuery(activeResult.searchQueries[0])}
+          >
+            {copied ? '✓ Скопировано' : 'Скопировать запрос'}
+          </button>
         </section>
       )}
 
