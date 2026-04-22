@@ -105,9 +105,9 @@ func (h *ImageHandler) runVision(queryID int64, img *service.ProcessedImage) {
 		return
 	}
 
-	if result.ConfidenceScore < 50 && result.Description != "" {
+	if result.ConfidenceScore < 50 {
 		log.Printf("query %d: low confidence (%d), running style fallback", queryID, result.ConfidenceScore)
-		sr, err := h.vision.AnalyzeStyle(ctx, result.Description)
+		sr, err := h.vision.AnalyzeStyle(ctx, result.Details)
 		if err != nil {
 			log.Printf("style fallback query %d: %v", queryID, err)
 		} else {
