@@ -32,6 +32,13 @@ export const mockResult: DetectionResult = {
       url: '#',
     },
   ],
+  searchQueries: [
+    'Stussy nylon shell jacket black',
+    'Stussy windbreaker vintage',
+    'Stussy stock jacket 90s',
+    'Stussy script logo outerwear',
+    'Stussy nylon jacket grailed',
+  ],
   similarItems: [
     {
       id: 'i1',

@@ -805,6 +805,39 @@ button {
   margin-bottom: 6px;
 }
 
+.search-queries-section {
+  background: rgba(18, 20, 24, 0.82);
+  border: 1px solid var(--border-strong);
+  border-radius: 20px;
+  padding: 20px;
+}
+
+.search-query-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.search-query-chip {
+  display: block;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-decoration: none;
+  transition: background 0.15s, border-color 0.15s;
+  word-break: break-all;
+}
+
+.search-query-chip:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: var(--text-primary);
+}
+
 .warning-badge {
   color: #ffe5e5;
   background: rgba(255, 107, 107, 0.12);

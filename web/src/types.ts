@@ -38,6 +38,7 @@ export interface DetectionResult {
   confidence: number;
   note: string;
   stores: StoreLink[];
+  searchQueries: string[];
   similarItems: SimilarItem[];
   similarBrands: BrandOption[];
 }

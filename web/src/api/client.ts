@@ -4,6 +4,7 @@ import type {
   ApiVisionResult,
   BrandOption,
   DetectionResult,
+  StoreLink,
 } from '../types';
 
 const BASE = '/api/v1';
@@ -75,6 +76,28 @@ export async function pollQueryResult(
   throw new Error('Превышено время ожидания (2 минуты)');
 }
 
+const MARKETPLACE_URLS: Record<string, (q: string) => string> = {
+  'Grailed':  q => `https://www.grailed.com/search?query=${encodeURIComponent(q)}`,
+  'StockX':   q => `https://stockx.com/search?s=${encodeURIComponent(q)}`,
+  'GOAT':     q => `https://www.goat.com/search?query=${encodeURIComponent(q)}`,
+  'Poizon':   _  => `https://www.poizon.com/`,
+  'Farfetch': q => `https://www.farfetch.com/ru/shopping/search/items.aspx?q=${encodeURIComponent(q)}`,
+  'Lamoda':   q => `https://www.lamoda.ru/catalogsearch/result/?q=${encodeURIComponent(q)}`,
+  'Depop':    q => `https://www.depop.com/search/?q=${encodeURIComponent(q)}`,
+  'Vinted':   q => `https://www.vinted.ru/catalog?search_text=${encodeURIComponent(q)}`,
+};
+
+const MARKETPLACE_TYPES: Record<string, StoreLink['type']> = {
+  'Grailed': 'Ресейл',
+  'Depop':   'Ресейл',
+  'Vinted':  'Ресейл',
+  'StockX':  'Маркетплейс',
+  'GOAT':    'Маркетплейс',
+  'Poizon':  'Маркетплейс',
+  'Farfetch':'Маркетплейс',
+  'Lamoda':  'Маркетплейс',
+};
+
 export function mapApiQueryToResult(query: ApiQuery): DetectionResult {
   const r = query.result as ApiVisionResult;
 
@@ -93,17 +116,29 @@ export function mapApiQueryToResult(query: ApiQuery): DetectionResult {
     note: '',
   }));
 
-  const searchNote = r?.search_queries?.length
-    ? `Поиск: ${r.search_queries.slice(0, 2).join(' / ')}`
-    : '';
+  const searchQuery = r?.search_query || r?.brand || '';
+
+  const stores: StoreLink[] = (r?.best_marketplaces ?? []).map((name, i) => {
+    const urlFn = MARKETPLACE_URLS[name] ?? ((q: string) =>
+      `https://www.google.com/search?q=${encodeURIComponent(q + ' ' + name)}`);
+    return {
+      id: String(i),
+      name,
+      type: MARKETPLACE_TYPES[name] ?? 'Маркетплейс',
+      price: r?.estimated_price_range || '',
+      label: 'Найти',
+      url: urlFn(searchQuery),
+    };
+  });
 
   return {
     brand: r?.brand || 'Неизвестный бренд',
     itemTitle: [r?.category, r?.color].filter(Boolean).join(', ') || '',
     category: [r?.style, r?.market].filter(Boolean).join(' · ') || '',
     confidence: confidenceScore,
-    note: [r?.details, searchNote].filter(Boolean).join('\n') || '',
-    stores: [],
+    note: r?.details || '',
+    stores,
+    searchQueries: r?.search_queries ?? [],
     similarItems: (query.similar_items ?? []).map((item) => ({
       id: item.id,
       brand: item.brand,

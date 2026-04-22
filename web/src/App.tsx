@@ -301,6 +301,30 @@ export default function App() {
         </section>
       )}
 
+      {activeResult.searchQueries.length > 0 && (
+        <section className="search-queries-section">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">Поиск на маркетплейсах</p>
+              <h3>Запросы для поиска</h3>
+            </div>
+          </div>
+          <div className="search-query-list">
+            {activeResult.searchQueries.map((q, i) => (
+              <a
+                key={i}
+                className="search-query-chip"
+                href={`https://www.grailed.com/search?query=${encodeURIComponent(q)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {q}
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+
       {activeResult.similarItems.length > 0 && (
         <Accordion
           title="Похожие вещи"
@@ -362,6 +386,30 @@ export default function App() {
           </ul>
         </div>
       </section>
+
+      {activeResult.searchQueries.length > 0 && (
+        <section className="search-queries-section">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">Поиск похожего стиля</p>
+              <h3>Запросы для поиска</h3>
+            </div>
+          </div>
+          <div className="search-query-list">
+            {activeResult.searchQueries.map((q, i) => (
+              <a
+                key={i}
+                className="search-query-chip"
+                href={`https://www.grailed.com/search?query=${encodeURIComponent(q)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {q}
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
 
       {activeResult.similarItems.length > 0 && (
         <Accordion
