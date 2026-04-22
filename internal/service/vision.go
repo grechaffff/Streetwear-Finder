@@ -223,6 +223,10 @@ func (s *VisionService) AnalyzeStyle(ctx context.Context, description string) (*
 					Text:         stylePrompt,
 					CacheControl: &orCacheCtrl{Type: "ephemeral"},
 				},
+				{
+					Type: "text",
+					Text: "Визуальные детали с фото:\n" + description,
+				},
 			},
 		},
 	})
