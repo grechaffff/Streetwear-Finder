@@ -1,0 +1,15 @@
+# Env (секреты — никогда не коммитить)
+.env
+.env.local
+
+# Go
+bin/
+*.exe
+
+# Frontend
+web/node_modules/
+web/dist/
+
+# OS
+.DS_Store
+Thumbs.db

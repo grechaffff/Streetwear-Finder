@@ -1,0 +1,437 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AppShell } from './components/AppShell';
+import { Onboarding } from './components/Onboarding';
+import { UploadCard } from './components/UploadCard';
+import { Accordion } from './components/Accordion';
+import { ResultHero } from './components/ResultHero';
+import { SimilarItemCard } from './components/SimilarItemCard';
+import { StoreCard } from './components/StoreCard';
+import { analysisSteps, mockResult, onboardingSlides } from './data/mock';
+import {
+  authTelegram,
+  authDev,
+  analyzeImage,
+  pollQueryResult,
+  mapApiQueryToResult,
+  setToken,
+} from './api/client';
+import type { DetectionResult, Screen } from './types';
+
+declare global {
+  interface Window {
+    Telegram?: {
+      WebApp?: {
+        initData: string;
+        ready(): void;
+        expand(): void;
+      };
+    };
+  }
+}
+
+export default function App() {
+  const [screen, setScreen] = useState<Screen>('splash');
+  const [onboardingIndex, setOnboardingIndex] = useState(0);
+  const [imageUrl, setImageUrl] = useState<string>('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isSimilarOpen, setIsSimilarOpen] = useState(false);
+  const [isBrandsOpen, setIsBrandsOpen] = useState(false);
+  const [result, setResult] = useState<DetectionResult | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string>('');
+
+  // dev-only: переключатель сценария для превью без фото
+  const [devMode, setDevMode] = useState<'success' | 'low'>('success');
+  // true = нет бэкенда, показываем мок
+  const [useMock, setUseMock] = useState(false);
+
+  const galleryInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+
+  // Auth on mount: Telegram → dev endpoint → fallback mock
+  useEffect(() => {
+    const tg = window.Telegram?.WebApp;
+    if (tg?.initData) {
+      tg.ready();
+      tg.expand();
+      authTelegram(tg.initData)
+        .then(({ token }) => setToken(token))
+        .catch(() => authDev().then(({ token }) => setToken(token)).catch(() => setUseMock(true)));
+    } else {
+      authDev()
+        .then(({ token }) => setToken(token))
+        .catch(() => setUseMock(true));
+    }
+  }, []);
+
+  // Blob URL cleanup
+  useEffect(() => {
+    return () => {
+      if (imageUrl.startsWith('blob:')) URL.revokeObjectURL(imageUrl);
+    };
+  }, [imageUrl]);
+
+  const stepProgress = useMemo(() => (screen === 'analyze' ? 66 : 0), [screen]);
+
+  const pickImage = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (imageUrl.startsWith('blob:')) URL.revokeObjectURL(imageUrl);
+    setSelectedFile(file);
+    setImageUrl(URL.createObjectURL(file));
+    setScreen('preview');
+    // reset input so same file can be picked again
+    event.target.value = '';
+  };
+
+  const startAnalysis = async () => {
+    setScreen('analyze');
+
+    // Fallback мок — только если бэкенд недоступен
+    if (useMock) {
+      await new Promise<void>((r) => setTimeout(r, 1800));
+      setResult(devMode === 'success' ? mockResult : { ...mockResult, confidence: 28 });
+      setScreen(devMode === 'success' ? 'result' : 'low-confidence');
+      return;
+    }
+
+    if (!selectedFile) {
+      setErrorMsg('Файл не выбран');
+      setScreen('error');
+      return;
+    }
+
+    try {
+      const { query_id } = await analyzeImage(selectedFile);
+      const query = await pollQueryResult(query_id);
+
+      if (query.status === 'failed') {
+        setErrorMsg('Сервер не смог обработать изображение');
+        setScreen('error');
+        return;
+      }
+
+      const mapped = mapApiQueryToResult(query);
+      setResult(mapped);
+      setScreen(mapped.confidence < 50 ? 'low-confidence' : 'result');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Неизвестная ошибка');
+      setScreen('error');
+    }
+  };
+
+  const resetFlow = () => {
+    setScreen('home');
+    setImageUrl('');
+    setSelectedFile(null);
+    setResult(null);
+    setErrorMsg('');
+    setIsBrandsOpen(false);
+    setIsSimilarOpen(false);
+  };
+
+  const activeResult = result ?? mockResult;
+
+  // ─── Screens ───────────────────────────────────────────────────────────────
+
+  const renderSplash = () => (
+    <AppShell>
+      <section className="splash-card">
+        <img className="brand-mark" src="/brand-mark.svg" alt="Streetwear Finder" />
+        <p className="eyebrow">Telegram Mini App</p>
+        <h1>Streetwear Finder</h1>
+        <p>
+          Распознавай бренды по фото, открывай похожие вещи и переходи туда, где можно купить.
+        </p>
+        <button className="primary-button" type="button" onClick={() => setScreen('onboarding')}>
+          Начать
+        </button>
+        <span className="legal-line">Вход через Telegram без отдельной регистрации</span>
+      </section>
+    </AppShell>
+  );
+
+  const renderOnboarding = () => (
+    <AppShell title="Streetwear Finder" subtitle="Как это работает">
+      <Onboarding
+        title={onboardingSlides[onboardingIndex].title}
+        text={onboardingSlides[onboardingIndex].text}
+        index={onboardingIndex}
+        total={onboardingSlides.length}
+        onSkip={() => setScreen('home')}
+        onNext={() => {
+          if (onboardingIndex === onboardingSlides.length - 1) {
+            setScreen('home');
+            return;
+          }
+          setOnboardingIndex((prev) => prev + 1);
+        }}
+      />
+    </AppShell>
+  );
+
+  const renderHome = () => (
+    <AppShell title="Streetwear Finder" subtitle="Найди бренд по фото">
+      <UploadCard
+        onGalleryPick={() => galleryInputRef.current?.click()}
+        onCameraPick={() => cameraInputRef.current?.click()}
+      />
+
+      <section className="feature-grid">
+        <article className="info-card">
+          <p className="eyebrow">Что умеет</p>
+          <h3>Бренд и категория</h3>
+          <p>Показываем вероятный бренд, тип вещи и процент уверенности распознавания.</p>
+        </article>
+        <article className="info-card">
+          <p className="eyebrow">Полезно сразу</p>
+          <h3>Где купить</h3>
+          <p>Маркетплейсы, официальные магазины и ресейл-платформы в одном блоке.</p>
+        </article>
+        <article className="info-card">
+          <p className="eyebrow">На случай сомнений</p>
+          <h3>Похожие вещи</h3>
+          <p>Даже если бренд не найден точно, пользователь увидит похожие модели и бренды.</p>
+        </article>
+      </section>
+
+      <section className="tips-card">
+        <div>
+          <p className="eyebrow">Подсказка</p>
+          <h3>Для лучшей точности</h3>
+        </div>
+        <ul>
+          <li>Снимай вещь прямо, без сильного наклона.</li>
+          <li>Покажи логотип, принт, ярлык или молнию.</li>
+          <li>Избегай сильного размытия и темных кадров.</li>
+        </ul>
+      </section>
+    </AppShell>
+  );
+
+  const renderPreview = () => (
+    <AppShell title="Streetwear Finder" subtitle="Фото готово" onBack={() => setScreen('home')}>
+      <section className="preview-card">
+        <div className="preview-image-shell">
+          {imageUrl
+            ? <img src={imageUrl} alt="Предпросмотр" className="preview-image" />
+            : <div className="image-placeholder">PHOTO</div>}
+        </div>
+        <p className="preview-title">Проверь изображение и запусти анализ</p>
+        <p className="preview-text">Чем лучше видны детали, тем точнее результат.</p>
+
+        {/* Переключатель сценария — только если бэкенд недоступен */}
+        {useMock && (
+          <div className="mode-switcher">
+            <button
+              type="button"
+              className={devMode === 'success' ? 'mode-pill active' : 'mode-pill'}
+              onClick={() => setDevMode('success')}
+            >
+              Успешный сценарий
+            </button>
+            <button
+              type="button"
+              className={devMode === 'low' ? 'mode-pill active' : 'mode-pill'}
+              onClick={() => setDevMode('low')}
+            >
+              Низкая точность
+            </button>
+          </div>
+        )}
+
+        <div className="actions-stack">
+          <button className="primary-button" type="button" onClick={startAnalysis}>
+            Распознать
+          </button>
+          <button className="secondary-button" type="button" onClick={() => setScreen('home')}>
+            Выбрать другое фото
+          </button>
+        </div>
+      </section>
+    </AppShell>
+  );
+
+  const renderAnalyze = () => (
+    <AppShell title="Streetwear Finder" subtitle="Ищем совпадения">
+      <section className="analyze-card">
+        <div className="preview-image-shell compact">
+          {imageUrl
+            ? <img src={imageUrl} alt="Загруженная вещь" className="preview-image" />
+            : <div className="image-placeholder">PHOTO</div>}
+        </div>
+        <div className="progress-shell">
+          <div className="progress-bar" style={{ width: `${stepProgress}%` }} />
+        </div>
+        <div className="analysis-list">
+          {analysisSteps.map((step, index) => (
+            <div key={step} className={index < 2 ? 'analysis-item active' : 'analysis-item'}>
+              <span>{index + 1}</span>
+              <p>{step}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+    </AppShell>
+  );
+
+  const renderResult = () => (
+    <AppShell title="Streetwear Finder" subtitle="Совпадение найдено" onBack={() => setScreen('home')}>
+      <ResultHero
+        imageUrl={imageUrl}
+        brand={activeResult.brand}
+        title={activeResult.itemTitle}
+        category={activeResult.category}
+        confidence={activeResult.confidence}
+        note={activeResult.note}
+      />
+
+      {activeResult.stores.length > 0 && (
+        <section className="stores-section">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">Открыто сразу</p>
+              <h3>Где купить</h3>
+            </div>
+          </div>
+          <div className="stores-grid">
+            {activeResult.stores.map((store) => (
+              <StoreCard key={store.id} store={store} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {activeResult.similarItems.length > 0 && (
+        <Accordion
+          title="Похожие вещи"
+          subtitle="Скрыто по умолчанию, чтобы не перегружать экран"
+          isOpen={isSimilarOpen}
+          onToggle={() => setIsSimilarOpen((prev) => !prev)}
+        >
+          <div className="similar-list">
+            {activeResult.similarItems.map((item) => (
+              <SimilarItemCard key={item.id} item={item} />
+            ))}
+          </div>
+        </Accordion>
+      )}
+
+      {activeResult.similarBrands.length > 0 && (
+        <Accordion
+          title="Похожие бренды"
+          subtitle="Полезно, если нужен похожий визуальный код"
+          isOpen={isBrandsOpen}
+          onToggle={() => setIsBrandsOpen((prev) => !prev)}
+        >
+          <div className="brand-chip-list">
+            {activeResult.similarBrands.map((brand) => (
+              <article className="brand-chip-card" key={brand.id}>
+                <strong>{brand.name}</strong>
+                <p>{brand.note}</p>
+              </article>
+            ))}
+          </div>
+        </Accordion>
+      )}
+
+      <div className="actions-stack">
+        <button className="primary-button" type="button" onClick={resetFlow}>
+          Загрузить ещё фото
+        </button>
+      </div>
+    </AppShell>
+  );
+
+  const renderLowConfidence = () => (
+    <AppShell title="Streetwear Finder" subtitle="Бренд не подтверждён" onBack={() => setScreen('home')}>
+      <section className="low-confidence-card">
+        <div className="warning-badge">Низкая точность</div>
+        <h2>Не удалось точно определить бренд</h2>
+        <p>
+          Мы нашли похожий стиль и похожие вещи, но не подтвердили бренд с высокой уверенностью.
+        </p>
+        <div className="tips-card tight">
+          <div>
+            <p className="eyebrow">Как улучшить результат</p>
+            <h3>Что можно прислать дополнительно</h3>
+          </div>
+          <ul>
+            <li>Крупный кадр логотипа, вышивки или принта.</li>
+            <li>Фото ярлыка, бирки или молнии.</li>
+            <li>Снимок без затемнения и сильного размытия.</li>
+          </ul>
+        </div>
+      </section>
+
+      {activeResult.similarItems.length > 0 && (
+        <Accordion
+          title="Посмотреть похожие вещи"
+          subtitle="Показываем полезные аналоги даже без точного бренда"
+          isOpen
+          onToggle={() => undefined}
+        >
+          <div className="similar-list">
+            {activeResult.similarItems.map((item) => (
+              <SimilarItemCard key={item.id} item={item} />
+            ))}
+          </div>
+        </Accordion>
+      )}
+
+      <div className="actions-stack">
+        <button className="primary-button" type="button" onClick={resetFlow}>
+          Загрузить другое фото
+        </button>
+        <button className="secondary-button" type="button" onClick={() => setScreen('result')}>
+          Посмотреть demo успешного результата
+        </button>
+      </div>
+    </AppShell>
+  );
+
+  const renderError = () => (
+    <AppShell title="Streetwear Finder" subtitle="Ошибка обработки" onBack={() => setScreen('home')}>
+      <section className="error-card">
+        <div className="error-icon">!</div>
+        <h2>Не получилось обработать фото</h2>
+        <p>{errorMsg || 'Попробуй ещё раз через пару секунд или выбери другое изображение.'}</p>
+        <div className="actions-stack">
+          <button className="primary-button" type="button" onClick={() => setScreen('preview')}>
+            Повторить
+          </button>
+          <button className="secondary-button" type="button" onClick={resetFlow}>
+            На главный экран
+          </button>
+        </div>
+      </section>
+    </AppShell>
+  );
+
+  return (
+    <>
+      <input ref={galleryInputRef} hidden type="file" accept="image/*" onChange={pickImage} />
+      <input ref={cameraInputRef} hidden type="file" accept="image/*" capture="environment" onChange={pickImage} />
+
+      <div className="device-shell">
+        <div className="device-header">
+          <div>
+            <span className="telegram-pill">Telegram Mini App</span>
+            <p className="device-title">Dark premium streetwear minimal</p>
+          </div>
+          <button className="ghost-pill" type="button" onClick={() => setScreen('error')}>
+            Error state
+          </button>
+        </div>
+
+        {screen === 'splash' && renderSplash()}
+        {screen === 'onboarding' && renderOnboarding()}
+        {screen === 'home' && renderHome()}
+        {screen === 'preview' && renderPreview()}
+        {screen === 'analyze' && renderAnalyze()}
+        {screen === 'result' && renderResult()}
+        {screen === 'low-confidence' && renderLowConfidence()}
+        {screen === 'error' && renderError()}
+      </div>
+    </>
+  );
+}

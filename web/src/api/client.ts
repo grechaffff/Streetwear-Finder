@@ -1,0 +1,116 @@
+import type {
+  ApiAuthResponse,
+  ApiQuery,
+  ApiVisionResult,
+  BrandOption,
+  DetectionResult,
+} from '../types';
+
+const BASE = '/api/v1';
+
+let _token: string | null = null;
+
+export function setToken(token: string) {
+  _token = token;
+}
+
+function authHeaders(): HeadersInit {
+  return _token ? { Authorization: `Bearer ${_token}` } : {};
+}
+
+async function throwIfNotOk(res: Response): Promise<void> {
+  if (!res.ok) {
+    const text = await res.text().catch(() => res.statusText);
+    throw new Error(text || `HTTP ${res.status}`);
+  }
+}
+
+export async function authTelegram(initData: string): Promise<ApiAuthResponse> {
+  const res = await fetch(`${BASE}/auth/telegram`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ init_data: initData }),
+  });
+  await throwIfNotOk(res);
+  return res.json();
+}
+
+export async function authDev(): Promise<ApiAuthResponse> {
+  const res = await fetch(`${BASE}/auth/dev`, { method: 'POST' });
+  await throwIfNotOk(res);
+  return res.json();
+}
+
+export async function analyzeImage(file: File): Promise<{ query_id: number; status: string }> {
+  const form = new FormData();
+  form.append('image', file);
+  const res = await fetch(`${BASE}/image/analyze`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: form,
+  });
+  await throwIfNotOk(res);
+  return res.json();
+}
+
+export async function getQueryResult(id: number): Promise<ApiQuery> {
+  const res = await fetch(`${BASE}/image/${id}/result`, {
+    headers: authHeaders(),
+  });
+  await throwIfNotOk(res);
+  return res.json();
+}
+
+export async function pollQueryResult(
+  id: number,
+  onTick?: () => void,
+  maxAttempts = 120,
+): Promise<ApiQuery> {
+  for (let i = 0; i < maxAttempts; i++) {
+    const query = await getQueryResult(id);
+    if (query.status === 'done' || query.status === 'failed') return query;
+    onTick?.();
+    await new Promise<void>((r) => setTimeout(r, 1000));
+  }
+  throw new Error('Превышено время ожидания (2 минуты)');
+}
+
+export function mapApiQueryToResult(query: ApiQuery): DetectionResult {
+  const r = query.result as ApiVisionResult;
+
+  const confidenceScore =
+    typeof r?.confidence_score === 'number'
+      ? r.confidence_score
+      : r?.brand_confidence === 'high'
+        ? 85
+        : r?.brand_confidence === 'medium'
+          ? 60
+          : 35;
+
+  const similarBrands: BrandOption[] = (r?.similar_brands ?? []).map((name, i) => ({
+    id: String(i),
+    name,
+    note: '',
+  }));
+
+  const searchNote = r?.search_queries?.length
+    ? `Поиск: ${r.search_queries.slice(0, 2).join(' / ')}`
+    : '';
+
+  return {
+    brand: r?.brand || 'Неизвестный бренд',
+    itemTitle: [r?.category, r?.color].filter(Boolean).join(', ') || '',
+    category: [r?.style, r?.market].filter(Boolean).join(' · ') || '',
+    confidence: confidenceScore,
+    note: [r?.details, searchNote].filter(Boolean).join('\n') || '',
+    stores: [],
+    similarItems: (query.similar_items ?? []).map((item) => ({
+      id: item.id,
+      brand: item.brand,
+      title: item.title,
+      price: item.price,
+      reason: item.marketplace,
+    })),
+    similarBrands,
+  };
+}
