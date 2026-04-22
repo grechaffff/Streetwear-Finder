@@ -19,12 +19,13 @@ import (
 
 type ImageHandler struct {
 	queries *repository.QueryRepository
+	users   *repository.UserRepository
 	vision  *service.VisionService
 	s3      *storage.S3Client
 }
 
-func NewImageHandler(queries *repository.QueryRepository, vision *service.VisionService, s3 *storage.S3Client) *ImageHandler {
-	return &ImageHandler{queries: queries, vision: vision, s3: s3}
+func NewImageHandler(queries *repository.QueryRepository, users *repository.UserRepository, vision *service.VisionService, s3 *storage.S3Client) *ImageHandler {
+	return &ImageHandler{queries: queries, users: users, vision: vision, s3: s3}
 }
 
 func (h *ImageHandler) Analyze(w http.ResponseWriter, r *http.Request) {
@@ -81,7 +82,7 @@ func (h *ImageHandler) Analyze(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 5. Запускаем Vision в горутине — запрос возвращается сразу
-	go h.runVision(q.ID, processed)
+	go h.runVision(q.ID, userID, processed)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusAccepted)
@@ -93,7 +94,7 @@ func (h *ImageHandler) Analyze(w http.ResponseWriter, r *http.Request) {
 
 // runVision calls Claude Vision (two-stage CoT) and saves the result.
 // If confidence < 50, automatically runs a style-focused second request.
-func (h *ImageHandler) runVision(queryID int64, img *service.ProcessedImage) {
+func (h *ImageHandler) runVision(queryID, userID int64, img *service.ProcessedImage) {
 	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
 	defer cancel()
 
@@ -130,6 +131,11 @@ func (h *ImageHandler) runVision(queryID int64, img *service.ProcessedImage) {
 	if err := h.queries.UpdateResult(ctx, queryID, result, ms); err != nil {
 		log.Printf("save result query %d: %v", queryID, err)
 		h.queries.SetFailed(ctx, queryID)
+		return
+	}
+
+	if err := h.users.IncrementQueryCount(ctx, userID); err != nil {
+		log.Printf("increment query count user %d: %v", userID, err)
 	}
 }
 

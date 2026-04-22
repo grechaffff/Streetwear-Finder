@@ -83,7 +83,7 @@ func main() {
 
 	// Handlers
 	authHandler := handler.NewAuthHandler(userRepo, cfg.Telegram.BotToken, jwtSecret)
-	imageHandler := handler.NewImageHandler(queryRepo, visionSvc, s3Client)
+	imageHandler := handler.NewImageHandler(queryRepo, userRepo, visionSvc, s3Client)
 	historyHandler := handler.NewHistoryHandler(queryRepo)
 
 	// Router
