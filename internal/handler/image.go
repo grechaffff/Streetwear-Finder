@@ -66,20 +66,28 @@ func (h *ImageHandler) Analyze(w http.ResponseWriter, r *http.Request) {
 		log.Printf("set processing query %d: %v", q.ID, err)
 	}
 
-	// 4. Загружаем в MinIO в контексте запроса (пока он ещё жив)
-	imageURL := fmt.Sprintf("local://query-%d.jpg", q.ID) // fallback если S3 недоступен
+	// 4. Загружаем в MinIO — используем независимый контекст, не привязанный к HTTP запросу
+	imageURL := fmt.Sprintf("local://query-%d.jpg", q.ID)
 	if h.s3 != nil {
+		uploadCtx, uploadCancel := context.WithTimeout(context.Background(), 30*time.Second)
 		key := fmt.Sprintf("images/%d/%d.jpg", userID, q.ID)
-		url, err := h.s3.Upload(r.Context(), key, processed.Data, processed.MIMEType)
+		log.Printf("s3 uploading query %d key=%s", q.ID, key)
+		url, err := h.s3.Upload(uploadCtx, key, processed.Data, processed.MIMEType)
+		uploadCancel()
 		if err != nil {
-			log.Printf("s3 upload query %d: %v", q.ID, err)
+			log.Printf("s3 upload query %d FAILED: %v", q.ID, err)
 		} else {
+			log.Printf("s3 upload query %d OK: %s", q.ID, url)
 			imageURL = url
 		}
+	} else {
+		log.Printf("s3 client is nil, skipping upload for query %d", q.ID)
 	}
-	if err := h.queries.UpdateImageURL(r.Context(), q.ID, imageURL); err != nil {
+	updateCtx, updateCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	if err := h.queries.UpdateImageURL(updateCtx, q.ID, imageURL); err != nil {
 		log.Printf("update image_url query %d: %v", q.ID, err)
 	}
+	updateCancel()
 
 	// 5. Запускаем Vision в горутине — запрос возвращается сразу
 	go h.runVision(q.ID, userID, processed)
