@@ -116,7 +116,10 @@ export function mapApiQueryToResult(query: ApiQuery): DetectionResult {
     note: '',
   }));
 
-  const searchQuery = r?.search_query || r?.brand || '';
+  const searchQuery =
+    r?.search_query && r.search_query !== 'unknown'
+      ? r.search_query
+      : r?.search_queries?.[0] || '';
 
   const stores: StoreLink[] = (r?.best_marketplaces ?? []).map((name, i) => {
     const urlFn = MARKETPLACE_URLS[name] ?? ((q: string) =>

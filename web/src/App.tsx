@@ -403,6 +403,22 @@ export default function App() {
         </div>
       </section>
 
+      {activeResult.stores.length > 0 && (
+        <section className="stores-section">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">Похожий стиль</p>
+              <h3>Где искать</h3>
+            </div>
+          </div>
+          <div className="stores-grid">
+            {activeResult.stores.map((store) => (
+              <StoreCard key={store.id} store={store} />
+            ))}
+          </div>
+        </section>
+      )}
+
       {activeResult.searchQueries.length > 0 && (
         <section className="search-queries-section">
           <div className="section-heading">
