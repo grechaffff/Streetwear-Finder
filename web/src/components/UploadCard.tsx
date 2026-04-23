@@ -7,7 +7,6 @@ export function UploadCard({ onGalleryPick, onCameraPick }: UploadCardProps) {
   return (
     <section className="upload-card">
       <div className="upload-card-header">
-        <span className="upload-badge">MVP</span>
         <h2>Найди бренд по фото</h2>
         <p>
           Загрузи снимок вещи — покажем вероятный бренд, похожие модели и ссылки на покупку.

@@ -30,7 +30,9 @@ declare global {
 }
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>('splash');
+  const [screen, setScreen] = useState<Screen>(() =>
+    localStorage.getItem('sf_onboarding_done') ? 'home' : 'splash'
+  );
   const [onboardingIndex, setOnboardingIndex] = useState(0);
   const [imageUrl, setImageUrl] = useState<string>('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -153,7 +155,7 @@ export default function App() {
   const renderSplash = () => (
     <AppShell>
       <section className="splash-card">
-        <img className="brand-mark" src="/brand-mark.svg" alt="Streetwear Finder" />
+        <img className="brand-mark" src="/logo.png" alt="Streetwear Finder" />
         <p className="eyebrow">Telegram Mini App</p>
         <h1>Streetwear Finder</h1>
         <p>
@@ -174,9 +176,10 @@ export default function App() {
         text={onboardingSlides[onboardingIndex].text}
         index={onboardingIndex}
         total={onboardingSlides.length}
-        onSkip={() => setScreen('home')}
+        onSkip={() => { localStorage.setItem('sf_onboarding_done', '1'); setScreen('home'); }}
         onNext={() => {
           if (onboardingIndex === onboardingSlides.length - 1) {
+            localStorage.setItem('sf_onboarding_done', '1');
             setScreen('home');
             return;
           }
@@ -438,9 +441,6 @@ export default function App() {
         <button className="primary-button" type="button" onClick={resetFlow}>
           Загрузить другое фото
         </button>
-        <button className="secondary-button" type="button" onClick={() => setScreen('result')}>
-          Посмотреть demo успешного результата
-        </button>
       </div>
     </AppShell>
   );
@@ -469,16 +469,6 @@ export default function App() {
       <input ref={cameraInputRef} hidden type="file" accept="image/*" capture="environment" onChange={pickImage} />
 
       <div className="device-shell">
-        <div className="device-header">
-          <div>
-            <span className="telegram-pill">Telegram Mini App</span>
-            <p className="device-title">Dark premium streetwear minimal</p>
-          </div>
-          <button className="ghost-pill" type="button" onClick={() => setScreen('error')}>
-            Error state
-          </button>
-        </div>
-
         {screen === 'splash' && renderSplash()}
         {screen === 'onboarding' && renderOnboarding()}
         {screen === 'home' && renderHome()}

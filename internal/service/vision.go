@@ -16,7 +16,7 @@ import (
 
 const (
 	openRouterURL = "https://openrouter.ai/api/v1/chat/completions"
-	claudeModel   = "anthropic/claude-sonnet-4.5"
+	claudeModel   = "anthropic/claude-sonnet-4-6"
 )
 
 var visionPrompt = `Ты — эксперт по визуальной идентификации streetwear-брендов. Проанализируй фото одежды и верни ТОЛЬКО валидный JSON без markdown и пояснений.
@@ -149,7 +149,7 @@ func (s *VisionService) callAPI(ctx context.Context, messages []orMessage) (stri
 	}
 	req.Header.Set("Authorization", "Bearer "+s.apiKey)
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("HTTP-Referer", "http://localhost:4173")
+	req.Header.Set("HTTP-Referer", "https://streetwearfinder.com")
 	req.Header.Set("X-Title", "Streetwear Finder")
 
 	resp, err := s.client.Do(req)
@@ -250,10 +250,10 @@ type styleResult struct {
 
 func cleanJSON(s string) string {
 	s = strings.TrimSpace(s)
-	if strings.HasPrefix(s, "```json") {
-		s = strings.TrimPrefix(s, "```json")
-	} else if strings.HasPrefix(s, "```") {
-		s = strings.TrimPrefix(s, "```")
+	if after, ok := strings.CutPrefix(s, "```json"); ok {
+		s = after
+	} else if after, ok := strings.CutPrefix(s, "```"); ok {
+		s = after
 	}
 	s = strings.TrimSuffix(s, "```")
 	return strings.TrimSpace(s)
