@@ -97,6 +97,18 @@ func main() {
 		fmt.Fprintln(w, `{"status":"ok"}`)
 	})
 
+	// Static frontend files
+	staticDir := http.Dir("./web/dist")
+	staticHandler := http.FileServer(staticDir)
+	r.Get("/*", func(w http.ResponseWriter, r *http.Request) {
+		// Serve index.html for unknown paths (SPA routing)
+		if _, err := staticDir.Open(r.URL.Path); err != nil {
+			http.ServeFile(w, r, "./web/dist/index.html")
+			return
+		}
+		staticHandler.ServeHTTP(w, r)
+	})
+
 	r.Route("/api/v1", func(r chi.Router) {
 		// Публичные
 		r.Post("/auth/telegram", authHandler.TelegramAuth)
