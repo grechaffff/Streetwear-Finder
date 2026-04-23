@@ -35,6 +35,7 @@ type S3Config struct {
 	SecretKey string
 	Bucket    string
 	UseSSL    bool
+	PublicURL string
 }
 
 type TelegramConfig struct {
@@ -66,6 +67,7 @@ func Load() (*Config, error) {
 			SecretKey: getEnv("S3_SECRET_KEY", ""),
 			Bucket:    getEnv("S3_BUCKET", "streetfinder"),
 			UseSSL:    getEnv("S3_USE_SSL", "false") == "true",
+			PublicURL: getEnv("S3_PUBLIC_URL", ""),
 		},
 		Telegram: TelegramConfig{
 			BotToken: getEnv("TELEGRAM_BOT_TOKEN", ""),

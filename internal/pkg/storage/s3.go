@@ -15,7 +15,7 @@ type S3Client struct {
 	publicURL string
 }
 
-func NewS3Client(endpoint, accessKey, secretKey, bucket string, useSSL bool) (*S3Client, error) {
+func NewS3Client(endpoint, accessKey, secretKey, bucket string, useSSL bool, publicURL string) (*S3Client, error) {
 	client, err := minio.New(endpoint, &minio.Options{
 		Creds:  credentials.NewStaticV4(accessKey, secretKey, ""),
 		Secure: useSSL,
@@ -24,15 +24,18 @@ func NewS3Client(endpoint, accessKey, secretKey, bucket string, useSSL bool) (*S
 		return nil, fmt.Errorf("minio client: %w", err)
 	}
 
-	scheme := "http"
-	if useSSL {
-		scheme = "https"
+	if publicURL == "" {
+		scheme := "http"
+		if useSSL {
+			scheme = "https"
+		}
+		publicURL = fmt.Sprintf("%s://%s/%s", scheme, endpoint, bucket)
 	}
 
 	return &S3Client{
 		client:    client,
 		bucket:    bucket,
-		publicURL: fmt.Sprintf("%s://%s/%s", scheme, endpoint, bucket),
+		publicURL: publicURL,
 	}, nil
 }
 

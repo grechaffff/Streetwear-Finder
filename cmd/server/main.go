@@ -66,7 +66,7 @@ func main() {
 	// S3 / MinIO
 	s3Client, err := storage.NewS3Client(
 		cfg.S3.Endpoint, cfg.S3.AccessKey, cfg.S3.SecretKey,
-		cfg.S3.Bucket, cfg.S3.UseSSL,
+		cfg.S3.Bucket, cfg.S3.UseSSL, cfg.S3.PublicURL,
 	)
 	if err != nil {
 		log.Fatalf("s3 client: %v", err)
