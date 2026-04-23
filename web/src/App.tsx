@@ -531,8 +531,10 @@ export default function App() {
   const renderHistory = () => (
     <AppShell title="Streetwear Finder" subtitle="История поисков" onBack={() => setScreen('home')}>
       {historyLoading ? (
-        <section className="analyze-card">
-          <p style={{ textAlign: 'center', color: 'var(--text-secondary)' }}>Загружаем историю...</p>
+        <section className="error-card">
+          <p style={{ textAlign: 'center', color: 'var(--text-secondary)', margin: 0 }}>
+            Загружаем историю...
+          </p>
         </section>
       ) : history.length === 0 ? (
         <section className="error-card">
@@ -555,10 +557,13 @@ export default function App() {
             const date = new Date(item.created_at).toLocaleDateString('ru-RU', {
               day: 'numeric', month: 'short',
             });
+            const isPublicUrl = item.image_url
+              && !item.image_url.startsWith('local://')
+              && !item.image_url.includes('minio:');
             return (
               <article key={item.id} className="history-card">
                 <div className="history-image-shell">
-                  {item.image_url && !item.image_url.startsWith('local://')
+                  {isPublicUrl
                     ? <img src={item.image_url} alt={brand} className="history-image" />
                     : <div className="history-image-placeholder">SF</div>}
                 </div>
