@@ -19,7 +19,12 @@ function authHeaders(): HeadersInit {
   return _token ? { Authorization: `Bearer ${_token}` } : {};
 }
 
+export class RateLimitError extends Error {
+  constructor() { super('rate_limit'); }
+}
+
 async function throwIfNotOk(res: Response): Promise<void> {
+  if (res.status === 429) throw new RateLimitError();
   if (!res.ok) {
     const text = await res.text().catch(() => res.statusText);
     throw new Error(text || `HTTP ${res.status}`);
@@ -74,6 +79,20 @@ export async function pollQueryResult(
     await new Promise<void>((r) => setTimeout(r, 1000));
   }
   throw new Error('Превышено время ожидания (2 минуты)');
+}
+
+export async function getHistory(): Promise<ApiQuery[]> {
+  const res = await fetch(`${BASE}/history`, { headers: authHeaders() });
+  await throwIfNotOk(res);
+  return res.json();
+}
+
+export async function deleteHistoryItem(id: number): Promise<void> {
+  const res = await fetch(`${BASE}/history/${id}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  });
+  await throwIfNotOk(res);
 }
 
 const MARKETPLACE_URLS: Record<string, (q: string) => string> = {

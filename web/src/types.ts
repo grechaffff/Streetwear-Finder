@@ -6,7 +6,9 @@ export type Screen =
   | 'analyze'
   | 'result'
   | 'low-confidence'
-  | 'error';
+  | 'error'
+  | 'rate-limit'
+  | 'history';
 
 export interface StoreLink {
   id: string;

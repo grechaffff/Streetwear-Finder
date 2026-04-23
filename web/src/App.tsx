@@ -13,9 +13,12 @@ import {
   analyzeImage,
   pollQueryResult,
   mapApiQueryToResult,
+  getHistory,
+  deleteHistoryItem,
   setToken,
+  RateLimitError,
 } from './api/client';
-import type { DetectionResult, Screen } from './types';
+import type { ApiQuery, DetectionResult, Screen } from './types';
 
 declare global {
   interface Window {
@@ -42,6 +45,8 @@ export default function App() {
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [copied, setCopied] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [history, setHistory] = useState<ApiQuery[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   const copySearchQuery = (query: string) => {
     navigator.clipboard.writeText(query).then(() => {
@@ -133,6 +138,10 @@ export default function App() {
       setResult(mapped);
       setScreen(mapped.confidence < 50 ? 'low-confidence' : 'result');
     } catch (err) {
+      if (err instanceof RateLimitError) {
+        setScreen('rate-limit');
+        return;
+      }
       setErrorMsg(err instanceof Error ? err.message : 'Неизвестная ошибка');
       setScreen('error');
     }
@@ -189,8 +198,29 @@ export default function App() {
     </AppShell>
   );
 
+  const openHistory = async () => {
+    setHistoryLoading(true);
+    setScreen('history');
+    try {
+      const items = await getHistory();
+      setHistory(items);
+    } catch {
+      setHistory([]);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
   const renderHome = () => (
-    <AppShell title="Streetwear Finder" subtitle="Найди бренд по фото">
+    <AppShell
+      title="Streetwear Finder"
+      subtitle="Найди бренд по фото"
+      rightSlot={
+        <button className="ghost-icon-button" type="button" onClick={openHistory} aria-label="История">
+          ☰
+        </button>
+      }
+    >
       <UploadCard
         onGalleryPick={() => galleryInputRef.current?.click()}
         onCameraPick={() => cameraInputRef.current?.click()}
@@ -461,6 +491,106 @@ export default function App() {
     </AppShell>
   );
 
+  const renderRateLimit = () => {
+    const now = new Date();
+    const resetTime = new Date();
+    resetTime.setHours(24, 0, 0, 0);
+    const hoursLeft = Math.ceil((resetTime.getTime() - now.getTime()) / 3600000);
+    return (
+      <AppShell title="Streetwear Finder" subtitle="Лимит исчерпан" onBack={() => setScreen('home')}>
+        <section className="error-card">
+          <div className="error-icon">⏱</div>
+          <h2>Дневной лимит исчерпан</h2>
+          <p>
+            Ты отправил максимальное количество запросов на сегодня. Лимит обновится через{' '}
+            <strong>{hoursLeft} ч</strong> — в полночь по московскому времени.
+          </p>
+          <div className="tips-card tight" style={{ marginTop: 16 }}>
+            <div>
+              <p className="eyebrow">Пока ждёшь</p>
+              <h3>Посмотри историю поисков</h3>
+            </div>
+            <ul>
+              <li>Все прошлые результаты сохранены в истории.</li>
+              <li>Завтра лимит сбросится и можно будет снова искать.</li>
+            </ul>
+          </div>
+          <div className="actions-stack" style={{ marginTop: 20 }}>
+            <button className="primary-button" type="button" onClick={openHistory}>
+              Открыть историю
+            </button>
+            <button className="secondary-button" type="button" onClick={() => setScreen('home')}>
+              На главный экран
+            </button>
+          </div>
+        </section>
+      </AppShell>
+    );
+  };
+
+  const renderHistory = () => (
+    <AppShell title="Streetwear Finder" subtitle="История поисков" onBack={() => setScreen('home')}>
+      {historyLoading ? (
+        <section className="analyze-card">
+          <p style={{ textAlign: 'center', color: 'var(--text-secondary)' }}>Загружаем историю...</p>
+        </section>
+      ) : history.length === 0 ? (
+        <section className="error-card">
+          <div className="error-icon">○</div>
+          <h2>История пуста</h2>
+          <p>Загрузи первое фото — результат сохранится здесь.</p>
+          <div className="actions-stack" style={{ marginTop: 20 }}>
+            <button className="primary-button" type="button" onClick={() => setScreen('home')}>
+              Загрузить фото
+            </button>
+          </div>
+        </section>
+      ) : (
+        <section className="history-list">
+          {history.map((item) => {
+            const r = item.result as import('./types').ApiVisionResult | null;
+            const brand = r?.brand && r.brand !== 'unknown' ? r.brand : 'Бренд не определён';
+            const category = r?.category || '';
+            const confidence = r?.confidence_score ?? 0;
+            const date = new Date(item.created_at).toLocaleDateString('ru-RU', {
+              day: 'numeric', month: 'short',
+            });
+            return (
+              <article key={item.id} className="history-card">
+                <div className="history-image-shell">
+                  {item.image_url && !item.image_url.startsWith('local://')
+                    ? <img src={item.image_url} alt={brand} className="history-image" />
+                    : <div className="history-image-placeholder">SF</div>}
+                </div>
+                <div className="history-copy">
+                  <div className="history-meta">
+                    <span className="eyebrow">{date}</span>
+                    <span className={`confidence-badge ${confidence < 50 ? 'low' : ''}`}>
+                      {confidence}%
+                    </span>
+                  </div>
+                  <h3>{brand}</h3>
+                  {category && <p>{category}</p>}
+                </div>
+                <button
+                  className="history-delete"
+                  type="button"
+                  aria-label="Удалить"
+                  onClick={async () => {
+                    await deleteHistoryItem(item.id).catch(() => null);
+                    setHistory((prev) => prev.filter((q) => q.id !== item.id));
+                  }}
+                >
+                  ✕
+                </button>
+              </article>
+            );
+          })}
+        </section>
+      )}
+    </AppShell>
+  );
+
   const renderError = () => (
     <AppShell title="Streetwear Finder" subtitle="Ошибка обработки" onBack={() => setScreen('home')}>
       <section className="error-card">
@@ -492,6 +622,8 @@ export default function App() {
         {screen === 'analyze' && renderAnalyze()}
         {screen === 'result' && renderResult()}
         {screen === 'low-confidence' && renderLowConfidence()}
+        {screen === 'rate-limit' && renderRateLimit()}
+        {screen === 'history' && renderHistory()}
         {screen === 'error' && renderError()}
       </div>
     </>
