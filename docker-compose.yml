@@ -44,6 +44,7 @@ services:
     volumes:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf
       - /etc/letsencrypt:/etc/letsencrypt:ro
+      - ./landing:/usr/share/nginx/landing:ro
     depends_on:
       - app
     restart: always

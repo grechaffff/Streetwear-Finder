@@ -99,16 +99,19 @@ func main() {
 		fmt.Fprintln(w, `{"status":"ok"}`)
 	})
 
-	// Static frontend files
+	// Mini App static files at /app/
 	staticDir := http.Dir("./web/dist")
-	staticHandler := http.FileServer(staticDir)
-	r.Get("/*", func(w http.ResponseWriter, r *http.Request) {
-		// Serve index.html for unknown paths (SPA routing)
-		if _, err := staticDir.Open(r.URL.Path); err != nil {
+	staticServer := http.StripPrefix("/app", http.FileServer(staticDir))
+	r.Get("/app", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFile(w, r, "./web/dist/index.html")
+	})
+	r.Get("/app/*", func(w http.ResponseWriter, r *http.Request) {
+		stripped := r.URL.Path[len("/app"):]
+		if _, err := staticDir.Open(stripped); err != nil {
 			http.ServeFile(w, r, "./web/dist/index.html")
 			return
 		}
-		staticHandler.ServeHTTP(w, r)
+		staticServer.ServeHTTP(w, r)
 	})
 
 	r.Route("/api/v1", func(r chi.Router) {
