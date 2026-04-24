@@ -32,10 +32,10 @@ export function UploadCard({ onGalleryPick, onCameraPick, queriesUsed }: UploadC
         <p className="upload-hint">Лучше работает, если видны логотип, принт, ярлык или фурнитура.</p>
       </div>
       <div className="actions-stack">
-        <button className="primary-button" type="button" onClick={onCameraPick}>
+        <button className="primary-button" type="button" onClick={onCameraPick} disabled={remaining === 0}>
           Сделать фото
         </button>
-        <button className="secondary-button" type="button" onClick={onGalleryPick}>
+        <button className="secondary-button" type="button" onClick={onGalleryPick} disabled={remaining === 0}>
           Выбрать из галереи
         </button>
       </div>

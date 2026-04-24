@@ -82,7 +82,7 @@ func main() {
 	visionSvc := service.NewVisionService(cfg.Claude.APIKey)
 
 	// Handlers
-	authHandler := handler.NewAuthHandler(userRepo, cfg.Telegram.BotToken, jwtSecret)
+	authHandler := handler.NewAuthHandler(userRepo, rdb, cfg.Telegram.BotToken, jwtSecret)
 	imageHandler := handler.NewImageHandler(queryRepo, userRepo, visionSvc, s3Client)
 	historyHandler := handler.NewHistoryHandler(queryRepo)
 

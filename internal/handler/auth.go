@@ -1,23 +1,33 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/redis/go-redis/v9"
 	"github.com/streetfinder/app/internal/pkg/telegram"
 	"github.com/streetfinder/app/internal/repository"
 )
 
 type AuthHandler struct {
 	users     *repository.UserRepository
+	rdb       *redis.Client
 	botToken  string
 	jwtSecret string
 }
 
-func NewAuthHandler(users *repository.UserRepository, botToken, jwtSecret string) *AuthHandler {
-	return &AuthHandler{users: users, botToken: botToken, jwtSecret: jwtSecret}
+func NewAuthHandler(users *repository.UserRepository, rdb *redis.Client, botToken, jwtSecret string) *AuthHandler {
+	return &AuthHandler{users: users, rdb: rdb, botToken: botToken, jwtSecret: jwtSecret}
+}
+
+func (h *AuthHandler) todayCount(userID int64) int {
+	key := fmt.Sprintf("ratelimit:%d:%s", userID, time.Now().Format("2006-01-02"))
+	n, _ := h.rdb.Get(context.Background(), key).Int()
+	return n
 }
 
 type telegramAuthRequest struct {
@@ -52,6 +62,7 @@ func (h *AuthHandler) DevAuth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	user.QueriesToday = h.todayCount(user.ID)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(authResponse{Token: signed, User: user})
 }
@@ -85,6 +96,7 @@ func (h *AuthHandler) TelegramAuth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	user.QueriesToday = h.todayCount(user.ID)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(authResponse{Token: signed, User: user})
 }

@@ -49,10 +49,18 @@ export default function App() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [fromHistory, setFromHistory] = useState(false);
   const [queriesUsed, setQueriesUsed] = useState(0);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 2000);
+  };
 
   const copySearchQuery = (query: string) => {
     navigator.clipboard.writeText(query).then(() => {
       setCopied(true);
+      showToast('Скопировано в буфер');
       setTimeout(() => setCopied(false), 2000);
     });
   };
@@ -113,6 +121,7 @@ export default function App() {
   };
 
   const startAnalysis = async () => {
+    setIsAnalyzing(true);
     setElapsedSec(0);
     setScreen('analyze');
 
@@ -121,12 +130,14 @@ export default function App() {
       await new Promise<void>((r) => setTimeout(r, 1800));
       setResult(devMode === 'success' ? mockResult : { ...mockResult, confidence: 28 });
       setScreen(devMode === 'success' ? 'result' : 'low-confidence');
+      setIsAnalyzing(false);
       return;
     }
 
     if (!selectedFile) {
       setErrorMsg('Файл не выбран');
       setScreen('error');
+      setIsAnalyzing(false);
       return;
     }
 
@@ -152,6 +163,8 @@ export default function App() {
       }
       setErrorMsg(err instanceof Error ? err.message : 'Неизвестная ошибка');
       setScreen('error');
+    } finally {
+      setIsAnalyzing(false);
     }
   };
 
@@ -300,10 +313,10 @@ export default function App() {
         )}
 
         <div className="actions-stack">
-          <button className="primary-button" type="button" onClick={startAnalysis}>
-            Распознать
+          <button className="primary-button" type="button" onClick={startAnalysis} disabled={isAnalyzing}>
+            {isAnalyzing ? <span className="btn-spinner" /> : 'Распознать'}
           </button>
-          <button className="secondary-button" type="button" onClick={() => setScreen('home')}>
+          <button className="secondary-button" type="button" onClick={() => setScreen('home')} disabled={isAnalyzing}>
             Выбрать другое фото
           </button>
         </div>
@@ -367,17 +380,22 @@ export default function App() {
           <div className="section-heading">
             <div>
               <p className="eyebrow">Поиск на маркетплейсах</p>
-              <h3>Поисковый запрос</h3>
+              <h3>Поисковые запросы</h3>
             </div>
           </div>
-          <p className="search-query-text">{activeResult.searchQueries[0]}</p>
-          <button
-            type="button"
-            className={copied ? 'copy-button copied' : 'copy-button'}
-            onClick={() => copySearchQuery(activeResult.searchQueries[0])}
-          >
-            {copied ? '✓ Скопировано' : 'Скопировать запрос'}
-          </button>
+          <div className="search-chip-list">
+            {activeResult.searchQueries.map((q, i) => (
+              <button
+                key={i}
+                type="button"
+                className="search-chip"
+                onClick={() => copySearchQuery(q)}
+              >
+                <span className="search-chip-text">{q}</span>
+                <span className="search-chip-icon">⎘</span>
+              </button>
+            ))}
+          </div>
         </section>
       )}
 
@@ -464,17 +482,22 @@ export default function App() {
           <div className="section-heading">
             <div>
               <p className="eyebrow">Поиск похожего стиля</p>
-              <h3>Поисковый запрос</h3>
+              <h3>Поисковые запросы</h3>
             </div>
           </div>
-          <p className="search-query-text">{activeResult.searchQueries[0]}</p>
-          <button
-            type="button"
-            className={copied ? 'copy-button copied' : 'copy-button'}
-            onClick={() => copySearchQuery(activeResult.searchQueries[0])}
-          >
-            {copied ? '✓ Скопировано' : 'Скопировать запрос'}
-          </button>
+          <div className="search-chip-list">
+            {activeResult.searchQueries.map((q, i) => (
+              <button
+                key={i}
+                type="button"
+                className="search-chip"
+                onClick={() => copySearchQuery(q)}
+              >
+                <span className="search-chip-text">{q}</span>
+                <span className="search-chip-icon">⎘</span>
+              </button>
+            ))}
+          </div>
         </section>
       )}
 
@@ -638,6 +661,7 @@ export default function App() {
     <>
       <input ref={galleryInputRef} hidden type="file" accept="image/*" onChange={pickImage} />
       <input ref={cameraInputRef} hidden type="file" accept="image/*" capture="environment" onChange={pickImage} />
+      {toastMsg && <div className="toast">{toastMsg}</div>}
 
       <div className="device-shell">
         {screen === 'splash' && renderSplash()}
