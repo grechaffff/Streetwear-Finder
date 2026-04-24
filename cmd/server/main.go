@@ -85,6 +85,7 @@ func main() {
 	authHandler := handler.NewAuthHandler(userRepo, rdb, cfg.Telegram.BotToken, jwtSecret)
 	imageHandler := handler.NewImageHandler(queryRepo, userRepo, visionSvc, s3Client)
 	historyHandler := handler.NewHistoryHandler(queryRepo)
+	botHandler := handler.NewBotHandler(cfg.Telegram.BotToken, cfg.Telegram.AppURL)
 
 	// Router
 	r := chi.NewRouter()
@@ -110,6 +111,9 @@ func main() {
 	})
 
 	r.Route("/api/v1", func(r chi.Router) {
+		// Telegram bot webhook
+		r.Post("/bot/webhook", botHandler.Webhook)
+
 		// Публичные
 		r.Post("/auth/telegram", authHandler.TelegramAuth)
 		r.Post("/auth/dev", authHandler.DevAuth)
@@ -126,6 +130,12 @@ func main() {
 			r.With(middleware.RateLimit(rdb)).Post("/image/analyze", imageHandler.Analyze)
 		})
 	})
+
+	if cfg.Telegram.WebhookURL != "" {
+		if err := botHandler.SetWebhook(cfg.Telegram.WebhookURL); err != nil {
+			log.Printf("warning: set webhook: %v", err)
+		}
+	}
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.Server.Port,
