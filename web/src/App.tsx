@@ -47,6 +47,8 @@ export default function App() {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [history, setHistory] = useState<ApiQuery[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [fromHistory, setFromHistory] = useState(false);
+  const [queriesUsed, setQueriesUsed] = useState(0);
 
   const copySearchQuery = (query: string) => {
     navigator.clipboard.writeText(query).then(() => {
@@ -66,15 +68,19 @@ export default function App() {
   // Auth on mount: Telegram → dev endpoint → fallback mock
   useEffect(() => {
     const tg = window.Telegram?.WebApp;
+    const applyAuth = ({ token, user }: { token: string; user: { queries_today: number } }) => {
+      setToken(token);
+      setQueriesUsed(user.queries_today ?? 0);
+    };
     if (tg?.initData) {
       tg.ready();
       tg.expand();
       authTelegram(tg.initData)
-        .then(({ token }) => setToken(token))
-        .catch(() => authDev().then(({ token }) => setToken(token)).catch(() => setUseMock(true)));
+        .then(applyAuth)
+        .catch(() => authDev().then(applyAuth).catch(() => setUseMock(true)));
     } else {
       authDev()
-        .then(({ token }) => setToken(token))
+        .then(applyAuth)
         .catch(() => setUseMock(true));
     }
   }, []);
@@ -136,6 +142,8 @@ export default function App() {
 
       const mapped = mapApiQueryToResult(query);
       setResult(mapped);
+      setFromHistory(false);
+      setQueriesUsed((n) => n + 1);
       setScreen(mapped.confidence < 50 ? 'low-confidence' : 'result');
     } catch (err) {
       if (err instanceof RateLimitError) {
@@ -155,6 +163,7 @@ export default function App() {
     setErrorMsg('');
     setIsBrandsOpen(false);
     setIsSimilarOpen(false);
+    setFromHistory(false);
   };
 
   const activeResult = result ?? mockResult;
@@ -224,6 +233,7 @@ export default function App() {
       <UploadCard
         onGalleryPick={() => galleryInputRef.current?.click()}
         onCameraPick={() => cameraInputRef.current?.click()}
+        queriesUsed={queriesUsed}
       />
 
       <section className="feature-grid">
@@ -326,7 +336,7 @@ export default function App() {
   );
 
   const renderResult = () => (
-    <AppShell title="Streetwear Finder" subtitle="Совпадение найдено" onBack={() => setScreen('home')}>
+    <AppShell title="Streetwear Finder" subtitle="Совпадение найдено" onBack={() => fromHistory ? setScreen('history') : resetFlow()}>
       <ResultHero
         imageUrl={imageUrl}
         brand={activeResult.brand}
@@ -413,7 +423,7 @@ export default function App() {
   );
 
   const renderLowConfidence = () => (
-    <AppShell title="Streetwear Finder" subtitle="Бренд не подтверждён" onBack={() => setScreen('home')}>
+    <AppShell title="Streetwear Finder" subtitle="Бренд не подтверждён" onBack={() => fromHistory ? setScreen('history') : resetFlow()}>
       <section className="low-confidence-card">
         <div className="warning-badge">Низкая точность</div>
         <h2>Не удалось точно определить бренд</h2>
@@ -565,6 +575,7 @@ export default function App() {
               const mapped = mapApiQueryToResult(item);
               setResult(mapped);
               setImageUrl(isPublicUrl ? item.image_url : '');
+              setFromHistory(true);
               setScreen(confidence < 50 ? 'low-confidence' : 'result');
             };
 

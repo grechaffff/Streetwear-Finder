@@ -1,9 +1,15 @@
+const DAILY_LIMIT = 15;
+
 interface UploadCardProps {
   onGalleryPick: () => void;
   onCameraPick: () => void;
+  queriesUsed: number;
 }
 
-export function UploadCard({ onGalleryPick, onCameraPick }: UploadCardProps) {
+export function UploadCard({ onGalleryPick, onCameraPick, queriesUsed }: UploadCardProps) {
+  const remaining = Math.max(0, DAILY_LIMIT - queriesUsed);
+  const pct = Math.min(100, (queriesUsed / DAILY_LIMIT) * 100);
+
   return (
     <section className="upload-card">
       <div className="upload-card-header">
@@ -11,6 +17,14 @@ export function UploadCard({ onGalleryPick, onCameraPick }: UploadCardProps) {
         <p>
           Загрузи снимок вещи — покажем вероятный бренд, похожие модели и ссылки на покупку.
         </p>
+      </div>
+      <div className="limit-bar-shell">
+        <div className="limit-bar-track">
+          <div className="limit-bar-fill" style={{ width: `${pct}%` }} />
+        </div>
+        <span className="limit-bar-label">
+          {remaining > 0 ? `${remaining} из ${DAILY_LIMIT} запросов сегодня` : 'Лимит исчерпан на сегодня'}
+        </span>
       </div>
       <div className="upload-dashed-zone">
         <div className="upload-icon">⌁</div>
