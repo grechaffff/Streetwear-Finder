@@ -9,10 +9,12 @@ interface CropScreenProps {
   onBack: () => void;
 }
 
-async function getCroppedBlob(img: HTMLImageElement, cropPx: PixelCrop): Promise<Blob> {
+async function getCroppedBlob(img: HTMLImageElement, cropPx: PixelCrop, zoom: number): Promise<Blob> {
   const canvas = document.createElement('canvas');
-  const scaleX = img.naturalWidth / img.width;
-  const scaleY = img.naturalHeight / img.height;
+
+  // img.width is the zoomed layout width, so scale accounts for zoom automatically
+  const scaleX = img.naturalWidth / (img.width / zoom);
+  const scaleY = img.naturalHeight / (img.height / zoom);
 
   canvas.width = Math.round(cropPx.width * scaleX);
   canvas.height = Math.round(cropPx.height * scaleY);
@@ -50,6 +52,7 @@ export function CropScreen({ imageUrl, onDone, onSkip, onBack }: CropScreenProps
   const imgRef = useRef<HTMLImageElement>(null);
   const [crop, setCrop] = useState<Crop>();
   const [completedCrop, setCompletedCrop] = useState<PixelCrop>();
+  const [zoom, setZoom] = useState(1);
   const [loading, setLoading] = useState(false);
 
   const onImageLoad = useCallback((e: React.SyntheticEvent<HTMLImageElement>) => {
@@ -57,11 +60,20 @@ export function CropScreen({ imageUrl, onDone, onSkip, onBack }: CropScreenProps
     setCrop(initCrop(width, height));
   }, []);
 
+  const handleZoom = (next: number) => {
+    setZoom(next);
+    // reset crop when zoom changes so handles stay visible
+    if (imgRef.current) {
+      const { width, height } = imgRef.current;
+      setCrop(initCrop(width, height));
+    }
+  };
+
   const handleDone = async () => {
     if (!imgRef.current || !completedCrop) return;
     setLoading(true);
     try {
-      const blob = await getCroppedBlob(imgRef.current, completedCrop);
+      const blob = await getCroppedBlob(imgRef.current, completedCrop, zoom);
       const file = new File([blob], 'cropped.jpg', { type: 'image/jpeg' });
       onDone(file);
     } finally {
@@ -78,7 +90,7 @@ export function CropScreen({ imageUrl, onDone, onSkip, onBack }: CropScreenProps
       </div>
 
       <div className="crop-hint">
-        Тяни за углы и края рамки — выдели одежду для точного распознавания
+        Тяни за углы и края рамки · приближай слайдером
       </div>
 
       <div className="crop-area">
@@ -87,16 +99,35 @@ export function CropScreen({ imageUrl, onDone, onSkip, onBack }: CropScreenProps
           onChange={setCrop}
           onComplete={setCompletedCrop}
           ruleOfThirds
-          style={{ maxHeight: '100%', maxWidth: '100%' }}
+          style={{ maxWidth: '100%' }}
         >
           <img
             ref={imgRef}
             src={imageUrl}
             alt="crop"
             onLoad={onImageLoad}
-            style={{ maxHeight: '100%', maxWidth: '100%', display: 'block' }}
+            style={{
+              width: `${zoom * 100}%`,
+              maxWidth: 'none',
+              display: 'block',
+            }}
           />
         </ReactCrop>
+      </div>
+
+      <div className="crop-zoom-row">
+        <span className="crop-zoom-icon">−</span>
+        <input
+          className="crop-zoom-slider"
+          type="range"
+          min={1}
+          max={3}
+          step={0.05}
+          value={zoom}
+          onChange={(e) => handleZoom(Number(e.target.value))}
+        />
+        <span className="crop-zoom-icon">+</span>
+        <span className="crop-zoom-val">{Math.round(zoom * 10) / 10}×</span>
       </div>
 
       <div className="crop-actions">
