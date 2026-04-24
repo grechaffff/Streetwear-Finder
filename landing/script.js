@@ -1,51 +1,35 @@
-// Burger menu
-const burger = document.querySelector('.nav__burger');
-const mobileNav = document.querySelector('.nav__mobile');
-if (burger && mobileNav) {
-  burger.addEventListener('click', () => {
-    mobileNav.classList.toggle('open');
-  });
-  mobileNav.querySelectorAll('a').forEach(a => {
-    a.addEventListener('click', () => mobileNav.classList.remove('open'));
-  });
+// Burger
+const burger = document.getElementById('burger');
+const navMob = document.getElementById('navMob');
+if (burger && navMob) {
+  burger.addEventListener('click', () => navMob.classList.toggle('open'));
+  navMob.querySelectorAll('a').forEach(a => a.addEventListener('click', () => navMob.classList.remove('open')));
 }
 
 // Smooth scroll
 document.querySelectorAll('a[href^="#"]').forEach(a => {
   a.addEventListener('click', e => {
-    const target = document.querySelector(a.getAttribute('href'));
-    if (target) {
-      e.preventDefault();
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    const t = document.querySelector(a.getAttribute('href'));
+    if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   });
 });
 
-// FAQ — close others on open
-document.querySelectorAll('.faq__item').forEach(item => {
-  item.addEventListener('toggle', () => {
-    if (item.open) {
-      document.querySelectorAll('.faq__item[open]').forEach(other => {
-        if (other !== item) other.removeAttribute('open');
-      });
-    }
+// FAQ accordion — close others
+document.querySelectorAll('.faq-item').forEach(el => {
+  el.addEventListener('toggle', () => {
+    if (el.open) document.querySelectorAll('.faq-item[open]').forEach(o => { if (o !== el) o.removeAttribute('open'); });
   });
 });
 
-// Fade-in on scroll
+// Fade-in
 const io = new IntersectionObserver(entries => {
   entries.forEach(e => {
-    if (e.isIntersecting) {
-      e.target.style.opacity = '1';
-      e.target.style.transform = 'translateY(0)';
-      io.unobserve(e.target);
-    }
+    if (e.isIntersecting) { e.target.classList.add('vis'); io.unobserve(e.target); }
   });
 }, { threshold: 0.08 });
 
-document.querySelectorAll('.how__step, .feat-card, .faq__item, .brand-card').forEach((el, i) => {
-  el.style.opacity = '0';
-  el.style.transform = 'translateY(24px)';
-  el.style.transition = `opacity 0.5s ease ${i * 0.07}s, transform 0.5s ease ${i * 0.07}s`;
+document.querySelectorAll('.step, .feat, .faq-item, .bcard').forEach((el, i) => {
+  el.style.setProperty('--i', i);
+  el.classList.add('anim');
   io.observe(el);
 });

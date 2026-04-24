@@ -5,9 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Streetwear Finder — узнай бренд по фото</title>
   <meta name="description" content="Telegram Mini App, который распознаёт бренды стритвир одежды и показывает, где купить." />
-  <meta property="og:title" content="Streetwear Finder — узнай бренд по фото" />
-  <meta property="og:description" content="Загрузи фото — узнай бренд и где купить за 15 секунд." />
-  <link rel="icon" href="/app/favicon.png" type="image/png" />
+  <link rel="icon" href="/landing/favicon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -15,14 +13,14 @@
 </head>
 <body>
 
-<!-- NAV -->
+<!-- ═══ NAV ═══ -->
 <nav class="nav">
   <div class="container nav__inner">
     <a href="/" class="logo">
-      <svg class="logo__img" width="32" height="32" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="8" width="112" height="112" rx="28" fill="#0B0B0D" stroke="#B7FF3C" stroke-width="6"/><path d="M36 40H92" stroke="#F5F2EA" stroke-width="8" stroke-linecap="round"/><path d="M36 64H74" stroke="#F5F2EA" stroke-width="8" stroke-linecap="round"/><path d="M36 88H58" stroke="#F5F2EA" stroke-width="8" stroke-linecap="round"/><circle cx="88" cy="84" r="12" fill="#B7FF3C"/></svg>
-      <div class="logo__text">
-        <span class="logo__top">STREETWEAR</span>
-        <span class="logo__bot">FINDER</span>
+      <svg width="32" height="32" viewBox="0 0 128 128" fill="none"><rect x="8" y="8" width="112" height="112" rx="28" fill="#0B0B0D" stroke="#B7FF3C" stroke-width="6"/><path d="M36 40H92" stroke="#F5F2EA" stroke-width="8" stroke-linecap="round"/><path d="M36 64H74" stroke="#F5F2EA" stroke-width="8" stroke-linecap="round"/><path d="M36 88H58" stroke="#F5F2EA" stroke-width="8" stroke-linecap="round"/><circle cx="88" cy="84" r="12" fill="#B7FF3C"/></svg>
+      <div>
+        <div class="logo__top">STREETWEAR</div>
+        <div class="logo__bot">FINDER</div>
       </div>
     </a>
 
@@ -33,379 +31,361 @@
       <li><a href="#contacts">Контакты</a></li>
     </ul>
 
-    <a href="https://t.me/streetwearfinder_bot/app" class="btn btn--green nav__cta" target="_blank" rel="noopener">
-      Открыть в Telegram
-    </a>
+    <a href="https://t.me/streetwearfinder_bot/app" class="btn btn--green" target="_blank" rel="noopener">Открыть в Telegram</a>
 
-    <button class="nav__burger" aria-label="Меню">
+    <button class="burger" id="burger">
       <span></span><span></span><span></span>
     </button>
   </div>
 
-  <div class="nav__mobile">
-    <ul>
-      <li><a href="#how">Как это работает</a></li>
-      <li><a href="#features">Возможности</a></li>
-      <li><a href="#faq">FAQ</a></li>
-    </ul>
+  <div class="nav__mob" id="navMob">
+    <a href="#how">Как это работает</a>
+    <a href="#features">Возможности</a>
+    <a href="#faq">FAQ</a>
     <a href="https://t.me/streetwearfinder_bot/app" class="btn btn--green" target="_blank" rel="noopener">Открыть в Telegram</a>
   </div>
 </nav>
 
-<!-- HERO -->
+<!-- ═══ HERO ═══ -->
 <section class="hero">
-  <div class="hero__bg-glow"></div>
+  <div class="hero__glow"></div>
   <div class="container hero__inner">
 
-    <!-- LEFT -->
-    <div class="hero__left">
-      <div class="hero__badge">
-        <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><circle cx="6" cy="6" r="6" fill="#B7FF3C"/><path d="M6.4 1.5L3.5 6.5H6L5.6 10.5L8.5 5.5H6L6.4 1.5Z" fill="#0B0B0D"/></svg>
+    <!-- left -->
+    <div class="hero__text">
+      <div class="badge">
+        <svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="#B7FF3C"/><path d="M5.3 1L3 5.5H5L4.7 9 7 4.5H5L5.3 1Z" fill="#0B0B0D"/></svg>
         POWERED BY AI
       </div>
 
       <h1 class="hero__title">
-        Загрузи фото —<br/>
-        узнай бренд<br/>
-        <span class="hero__title--accent">и где купить</span>
+        Загрузи фото —<br>
+        узнай бренд<br>
+        <span class="accent">и где купить</span>
       </h1>
 
-      <p class="hero__sub">
-        Telegram Mini App, который распознаёт бренды<br/>
-        стритвир одежды и показывает, где их купить.
-      </p>
+      <p class="hero__sub">Telegram Mini App, который распознаёт бренды стритвир одежды и показывает, где их купить.</p>
 
-      <div class="hero__actions">
+      <div class="hero__btns">
         <a href="https://t.me/streetwearfinder_bot/app" class="btn btn--green btn--lg" target="_blank" rel="noopener">
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 0C4.48 0 0 4.48 0 10s4.48 10 10 10 10-4.48 10-10S15.52 0 10 0zm4.93 6.47-1.67 7.87c-.12.54-.45.67-.91.42l-2.52-1.86-1.22 1.17c-.13.13-.25.25-.51.25l.18-2.58 4.67-4.22c.2-.18-.04-.28-.32-.1L5.6 12.26 3.1 11.5c-.54-.17-.55-.54.11-.8l9.67-3.73c.45-.16.84.11.7.8z" fill="#0B0B0D"/></svg>
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M10 0C4.48 0 0 4.48 0 10s4.48 10 10 10 10-4.48 10-10S15.52 0 10 0zm4.93 6.47-1.67 7.87c-.12.54-.45.67-.91.42l-2.52-1.86-1.22 1.17c-.13.13-.25.25-.51.25l.18-2.58 4.67-4.22c.2-.18-.04-.28-.32-.1L5.6 12.26 3.1 11.5c-.54-.17-.55-.54.11-.8l9.67-3.73c.45-.16.84.11.7.8z" fill="#0B0B0D"/></svg>
           Открыть в Telegram
         </a>
-        <a href="#how" class="btn btn--outline">
-          Как это работает
-        </a>
+        <a href="#how" class="btn btn--ghost">Как это работает</a>
       </div>
 
-      <div class="hero__pills">
-        <div class="pill">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v12M1 7h12" stroke="#B7FF3C" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <div class="hero__chips">
+        <span class="chip">
+          <svg width="12" height="12" viewBox="0 0 12 12"><path d="M6 1v10M1 6h10" stroke="#B7FF3C" stroke-width="1.5" stroke-linecap="round"/></svg>
           Работает в Telegram Mini App
-        </div>
-        <div class="pill">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 7l4 4 6-6" stroke="#B7FF3C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="chip">
+          <svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6l3 3 5-5" stroke="#B7FF3C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
           Без регистрации
-        </div>
-        <div class="pill">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6" stroke="#B7FF3C" stroke-width="1.5"/><path d="M7 4v3l2 2" stroke="#B7FF3C" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </span>
+        <span class="chip">
+          <svg width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" stroke="#B7FF3C" stroke-width="1.5"/><path d="M6 3.5v2.5l1.5 1.5" stroke="#B7FF3C" stroke-width="1.5" stroke-linecap="round"/></svg>
           Результат за 15–30 сек
-        </div>
-        <div class="pill">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="1" y="3" width="12" height="8" rx="1.5" stroke="#B7FF3C" stroke-width="1.5"/><path d="M5 3V2a2 2 0 014 0v1" stroke="#B7FF3C" stroke-width="1.5"/></svg>
+        </span>
+        <span class="chip">
+          <svg width="12" height="12" viewBox="0 0 12 12"><path d="M10 1H2a1 1 0 00-1 1v7l3-2h6a1 1 0 001-1V2a1 1 0 00-1-1z" stroke="#B7FF3C" stroke-width="1.5" stroke-linejoin="round"/></svg>
           Поделись в Telegram
-        </div>
+        </span>
       </div>
     </div>
 
-    <!-- RIGHT — phone + brand cards -->
-    <div class="hero__right">
-      <div class="hero__scene">
+    <!-- right — cards + phone + cards -->
+    <div class="hero__visual">
 
-        <!-- floating brand cards -->
-        <div class="brand-card brand-card--tl">
-          <div class="brand-card__img brand-card__img--stussy">
-            <svg width="40" height="40" viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="10" fill="#1A1A1A"/><text x="20" y="26" text-anchor="middle" fill="#B7FF3C" font-size="11" font-weight="800" font-family="Inter">STÜ</text></svg>
-          </div>
-          <div class="brand-card__info">
-            <div class="brand-card__name">Stüssy</div>
-            <div class="brand-card__cat">Hoodie · streetwear</div>
-            <div class="brand-card__conf">
-              <div class="conf-bar"><div class="conf-bar__fill" style="width:85%"></div></div>
+      <!-- top row: 2 brand cards -->
+      <div class="vcards-row">
+        <div class="bcard">
+          <div class="bcard__icon bcard__icon--stussy">STÜ</div>
+          <div class="bcard__body">
+            <div class="bcard__name">Stüssy</div>
+            <div class="bcard__cat">Hoodie · streetwear</div>
+            <div class="bcard__bar-row">
+              <div class="bcard__bar"><div class="bcard__fill" style="width:85%"></div></div>
               <span>85%</span>
             </div>
           </div>
         </div>
-
-        <div class="brand-card brand-card--tr">
-          <div class="brand-card__img brand-card__img--nike">
-            <svg width="40" height="40" viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="10" fill="#1A1A1A"/><path d="M8 24C14 18 22 16 30 18L12 26C10 27 8 26 8 24Z" fill="#B7FF3C"/></svg>
+        <div class="bcard">
+          <div class="bcard__icon bcard__icon--nike">
+            <svg width="24" height="12" viewBox="0 0 24 12" fill="none"><path d="M1 10C6 6 13 4 21 6L3 11C2 11.5 1 11 1 10Z" fill="#B7FF3C"/></svg>
           </div>
-          <div class="brand-card__info">
-            <div class="brand-card__name">Nike</div>
-            <div class="brand-card__cat">Sneakers · sport</div>
-            <div class="brand-card__conf">
-              <div class="conf-bar"><div class="conf-bar__fill" style="width:92%"></div></div>
+          <div class="bcard__body">
+            <div class="bcard__name">Nike</div>
+            <div class="bcard__cat">Sneakers · sport</div>
+            <div class="bcard__bar-row">
+              <div class="bcard__bar"><div class="bcard__fill" style="width:92%"></div></div>
               <span>92%</span>
             </div>
           </div>
         </div>
+      </div>
 
-        <div class="brand-card brand-card--bl">
-          <div class="brand-card__img brand-card__img--carhartt">
-            <svg width="40" height="40" viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="10" fill="#1A1A1A"/><text x="20" y="26" text-anchor="middle" fill="#B7FF3C" font-size="9" font-weight="800" font-family="Inter">WIP</text></svg>
+      <!-- phone mockup -->
+      <div class="phone">
+        <div class="phone__pill"></div>
+        <div class="phone__screen">
+          <!-- header -->
+          <div class="papp-hdr">
+            <svg width="22" height="22" viewBox="0 0 128 128" fill="none"><rect x="8" y="8" width="112" height="112" rx="28" fill="#0B0B0D" stroke="#B7FF3C" stroke-width="6"/><path d="M36 40H92" stroke="#F5F2EA" stroke-width="8" stroke-linecap="round"/><path d="M36 64H74" stroke="#F5F2EA" stroke-width="8" stroke-linecap="round"/><path d="M36 88H58" stroke="#F5F2EA" stroke-width="8" stroke-linecap="round"/><circle cx="88" cy="84" r="12" fill="#B7FF3C"/></svg>
+            <div>
+              <div class="papp-hdr__title">STREETWEAR FINDER</div>
+              <div class="papp-hdr__sub">Найди бренд по фото</div>
+            </div>
           </div>
-          <div class="brand-card__info">
-            <div class="brand-card__name">Carhartt WIP</div>
-            <div class="brand-card__cat">Jacket · workwear</div>
-            <div class="brand-card__conf">
-              <div class="conf-bar"><div class="conf-bar__fill" style="width:78%"></div></div>
+          <!-- result card -->
+          <div class="papp-card">
+            <div class="papp-row">
+              <div class="papp-badge">STÜ</div>
+              <div>
+                <div class="papp-brand">Stüssy</div>
+                <div class="papp-meta">Hoodie · $150–300</div>
+              </div>
+            </div>
+            <div class="papp-barrow">
+              <div class="papp-bar"><div class="papp-fill" style="width:85%"></div></div>
+              <span>85%</span>
+            </div>
+            <div class="papp-stores">
+              <span>Grailed</span><span>StockX</span><span>GOAT</span>
+            </div>
+          </div>
+          <!-- upload -->
+          <button class="papp-upload">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 2v9M4 6l4-4 4 4" stroke="#B7FF3C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 12h12" stroke="#B7FF3C" stroke-width="1.5" stroke-linecap="round"/></svg>
+            Загрузить фото
+          </button>
+        </div>
+        <div class="phone__glow"></div>
+      </div>
+
+      <!-- bottom row: 2 brand cards -->
+      <div class="vcards-row">
+        <div class="bcard">
+          <div class="bcard__icon bcard__icon--carhartt">WIP</div>
+          <div class="bcard__body">
+            <div class="bcard__name">Carhartt WIP</div>
+            <div class="bcard__cat">Jacket · workwear</div>
+            <div class="bcard__bar-row">
+              <div class="bcard__bar"><div class="bcard__fill" style="width:78%"></div></div>
               <span>78%</span>
             </div>
           </div>
         </div>
-
-        <div class="brand-card brand-card--br">
-          <div class="brand-card__img brand-card__img--supreme">
-            <svg width="40" height="40" viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="10" fill="#FF0000"/><text x="20" y="26" text-anchor="middle" fill="#fff" font-size="9" font-weight="800" font-family="Impact, sans-serif">SUP</text></svg>
-          </div>
-          <div class="brand-card__info">
-            <div class="brand-card__name">Supreme</div>
-            <div class="brand-card__cat">Cap · hype</div>
-            <div class="brand-card__conf">
-              <div class="conf-bar"><div class="conf-bar__fill" style="width:91%"></div></div>
+        <div class="bcard">
+          <div class="bcard__icon bcard__icon--supreme">SUP</div>
+          <div class="bcard__body">
+            <div class="bcard__name">Supreme</div>
+            <div class="bcard__cat">Cap · hype</div>
+            <div class="bcard__bar-row">
+              <div class="bcard__bar"><div class="bcard__fill" style="width:91%"></div></div>
               <span>91%</span>
             </div>
           </div>
         </div>
-
-        <!-- phone -->
-        <div class="phone">
-          <div class="phone__shell">
-            <div class="phone__notch"></div>
-            <div class="phone__screen">
-              <div class="papp">
-                <div class="papp__header">
-                  <svg class="papp__logo" width="26" height="26" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="8" width="112" height="112" rx="28" fill="#0B0B0D" stroke="#B7FF3C" stroke-width="6"/><path d="M36 40H92" stroke="#F5F2EA" stroke-width="8" stroke-linecap="round"/><path d="M36 64H74" stroke="#F5F2EA" stroke-width="8" stroke-linecap="round"/><path d="M36 88H58" stroke="#F5F2EA" stroke-width="8" stroke-linecap="round"/><circle cx="88" cy="84" r="12" fill="#B7FF3C"/></svg>
-                  <div>
-                    <div class="papp__title">STREETWEAR FINDER</div>
-                    <div class="papp__sub">Найди бренд по фото</div>
-                  </div>
-                </div>
-                <div class="papp__card">
-                  <div class="papp__result-row">
-                    <div class="papp__brand-badge">STÜ</div>
-                    <div>
-                      <div class="papp__brand">Stüssy</div>
-                      <div class="papp__meta">Hoodie · $150–300</div>
-                    </div>
-                  </div>
-                  <div class="papp__bar-wrap">
-                    <div class="papp__bar"><div class="papp__bar-fill" style="width:85%"></div></div>
-                    <span>85%</span>
-                  </div>
-                  <div class="papp__stores">
-                    <span>Grailed</span>
-                    <span>StockX</span>
-                    <span>GOAT</span>
-                  </div>
-                </div>
-                <div class="papp__upload">
-                  <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 3v10M5 8l5-5 5 5" stroke="#B7FF3C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 15h14" stroke="#B7FF3C" stroke-width="1.5" stroke-linecap="round"/></svg>
-                  Загрузить фото
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="phone__glow"></div>
-        </div>
-
       </div>
-    </div>
 
+    </div>
   </div>
 </section>
 
-<!-- HOW IT WORKS -->
-<section id="how" class="how">
+<!-- ═══ HOW IT WORKS ═══ -->
+<section id="how" class="section">
   <div class="container">
-    <div class="section-eyebrow">Как это работает</div>
-    <h2 class="section-title">Три шага до покупки</h2>
+    <div class="eyebrow">Как это работает</div>
+    <h2 class="sec-title">Три шага до покупки</h2>
 
-    <div class="how__steps">
-      <div class="how__step">
-        <div class="how__step-num">1</div>
-        <div class="how__step-icon">
-          <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><rect x="4" y="6" width="14" height="16" rx="2" stroke="#B7FF3C" stroke-width="1.5"/><path d="M10 3h8a2 2 0 012 2v14" stroke="#B7FF3C" stroke-width="1.5" stroke-linecap="round"/><path d="M7 11h8M7 15h5" stroke="#B7FF3C" stroke-width="1.5" stroke-linecap="round"/></svg>
+    <div class="steps">
+      <div class="step">
+        <div class="step__num">01</div>
+        <div class="step__icon">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><rect x="4" y="4" width="20" height="20" rx="3" stroke="#B7FF3C" stroke-width="1.5"/><path d="M9 10h10M9 14h7M9 18h4" stroke="#B7FF3C" stroke-width="1.5" stroke-linecap="round"/></svg>
         </div>
         <h3>Загрузи фото</h3>
         <p>Сфоткай вещь или загрузи из галереи. Лучше работает, если виден логотип, принт, ярлык или фурнитура.</p>
       </div>
-
-      <div class="how__arrow">
-        <svg width="32" height="16" viewBox="0 0 32 16" fill="none"><path d="M0 8h28M22 2l8 6-8 6" stroke="#2A2A2A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div class="steps__sep">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="#2A2A2A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </div>
-
-      <div class="how__step">
-        <div class="how__step-num">2</div>
-        <div class="how__step-icon">
+      <div class="step">
+        <div class="step__num">02</div>
+        <div class="step__icon">
           <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="10" stroke="#B7FF3C" stroke-width="1.5"/><path d="M14 9v5l3 3" stroke="#B7FF3C" stroke-width="1.5" stroke-linecap="round"/></svg>
         </div>
         <h3>Получи бренд</h3>
-        <p>AI анализирует фото и возвращает бренд, категорию, цвет, стиль и оценку уверенности за 15–30 секунд.</p>
+        <p>AI анализирует логотип, крой и детали — возвращает бренд с оценкой уверенности за 15–30 секунд.</p>
       </div>
-
-      <div class="how__arrow">
-        <svg width="32" height="16" viewBox="0 0 32 16" fill="none"><path d="M0 8h28M22 2l8 6-8 6" stroke="#2A2A2A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div class="steps__sep">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="#2A2A2A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </div>
-
-      <div class="how__step">
-        <div class="how__step-num">3</div>
-        <div class="how__step-icon">
-          <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><path d="M4 8h20v14a2 2 0 01-2 2H6a2 2 0 01-2-2V8zM4 8l2-4h16l2 4" stroke="#B7FF3C" stroke-width="1.5" stroke-linejoin="round"/><path d="M11 13l2 2 4-4" stroke="#B7FF3C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div class="step">
+        <div class="step__num">03</div>
+        <div class="step__icon">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><path d="M4 8h20v14a2 2 0 01-2 2H6a2 2 0 01-2-2V8z" stroke="#B7FF3C" stroke-width="1.5"/><path d="M10 13l3 3 5-5" stroke="#B7FF3C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </div>
         <h3>Открой, где купить</h3>
-        <p>Получи поисковые запросы и прямые ссылки на Grailed, StockX, GOAT, Poizon, Farfetch и другие.</p>
+        <p>Grailed, StockX, GOAT, Poizon, Farfetch — прямые поисковые запросы в одно нажатие.</p>
       </div>
     </div>
 
-    <!-- QR -->
-    <div class="how__qr-block">
-      <div class="how__qr-text">
-        <p>Открой прямо сейчас — отсканируй QR или нажми кнопку</p>
-        <a href="https://t.me/streetwearfinder_bot/app" class="btn btn--green" target="_blank" rel="noopener">Открыть в Telegram</a>
+    <div class="tg-row">
+      <div class="tg-row__text">
+        <p>Открой прямо сейчас в Telegram</p>
+        <a href="https://t.me/streetwearfinder_bot/app" class="btn btn--green" target="_blank" rel="noopener">@streetwearfinder_bot</a>
       </div>
-      <div class="how__qr-box">
-        <div class="qr-placeholder">
-          <svg width="48" height="48" viewBox="0 0 48 48" fill="none"><rect x="4" y="4" width="18" height="18" rx="2" stroke="#B7FF3C" stroke-width="2"/><rect x="8" y="8" width="10" height="10" fill="#B7FF3C"/><rect x="26" y="4" width="18" height="18" rx="2" stroke="#B7FF3C" stroke-width="2"/><rect x="30" y="8" width="10" height="10" fill="#B7FF3C"/><rect x="4" y="26" width="18" height="18" rx="2" stroke="#B7FF3C" stroke-width="2"/><rect x="8" y="30" width="10" height="10" fill="#B7FF3C"/><rect x="26" y="26" width="4" height="4" fill="#B7FF3C"/><rect x="34" y="26" width="4" height="4" fill="#B7FF3C"/><rect x="26" y="34" width="4" height="4" fill="#B7FF3C"/><rect x="40" y="34" width="4" height="4" fill="#B7FF3C"/><rect x="34" y="40" width="10" height="4" fill="#B7FF3C"/></svg>
-          <div class="qr-placeholder__label">@streetwearfinder_bot</div>
-        </div>
+      <div class="tg-row__qr">
+        <svg width="80" height="80" viewBox="0 0 80 80" fill="none">
+          <rect width="80" height="80" rx="10" fill="#161619"/>
+          <rect x="10" y="10" width="24" height="24" rx="3" stroke="#B7FF3C" stroke-width="2"/>
+          <rect x="14" y="14" width="16" height="16" fill="#B7FF3C" rx="1"/>
+          <rect x="46" y="10" width="24" height="24" rx="3" stroke="#B7FF3C" stroke-width="2"/>
+          <rect x="50" y="14" width="16" height="16" fill="#B7FF3C" rx="1"/>
+          <rect x="10" y="46" width="24" height="24" rx="3" stroke="#B7FF3C" stroke-width="2"/>
+          <rect x="14" y="50" width="16" height="16" fill="#B7FF3C" rx="1"/>
+          <rect x="46" y="46" width="6" height="6" fill="#B7FF3C" rx="1"/>
+          <rect x="56" y="46" width="6" height="6" fill="#B7FF3C" rx="1"/>
+          <rect x="46" y="56" width="6" height="6" fill="#B7FF3C" rx="1"/>
+          <rect x="68" y="56" width="6" height="6" fill="#B7FF3C" rx="1"/>
+          <rect x="56" y="66" width="14" height="6" fill="#B7FF3C" rx="1"/>
+          <rect x="68" y="46" width="6" height="6" fill="#B7FF3C" rx="1"/>
+        </svg>
+        <div class="tg-row__qr-label">@streetwearfinder_bot</div>
       </div>
     </div>
   </div>
 </section>
 
-<!-- FEATURES -->
-<section id="features" class="features">
+<!-- ═══ FEATURES ═══ -->
+<section id="features" class="section section--alt">
   <div class="container">
-    <div class="section-eyebrow">Возможности</div>
-    <h2 class="section-title">Что умеет Streetwear Finder</h2>
-
+    <div class="eyebrow">Возможности</div>
+    <h2 class="sec-title">Что умеет Streetwear Finder</h2>
     <div class="feat-grid">
-      <div class="feat-card feat-card--accent">
-        <div class="feat-card__icon">
-          <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="10" stroke="#0B0B0D" stroke-width="1.5"/><path d="M9 14l4 4 6-6" stroke="#0B0B0D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+
+      <div class="feat feat--accent">
+        <div class="feat__icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="#0B0B0D" stroke-width="1.5"/><path d="M8 12l3 3 5-5" stroke="#0B0B0D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </div>
         <h3>Распознавание бренда</h3>
-        <p>Claude Vision анализирует логотип, крой, принт, фурнитуру и ярлыки. Возвращает бренд с процентом уверенности.</p>
+        <p>Claude Vision анализирует логотип, крой, принт и фурнитуру. Возвращает бренд с процентом уверенности.</p>
+        <div class="feat__tag">15–30 сек</div>
       </div>
 
-      <div class="feat-card">
-        <div class="feat-card__icon">
-          <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><path d="M4 8h20v14a2 2 0 01-2 2H6a2 2 0 01-2-2V8z" stroke="#B7FF3C" stroke-width="1.5"/><path d="M10 13h8M10 17h5" stroke="#B7FF3C" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <div class="feat">
+        <div class="feat__icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><rect x="2" y="5" width="20" height="14" rx="2" stroke="#B7FF3C" stroke-width="1.5"/><path d="M8 12h8M8 16h5" stroke="#B7FF3C" stroke-width="1.5" stroke-linecap="round"/></svg>
         </div>
         <h3>8+ маркетплейсов</h3>
-        <p>Grailed, StockX, GOAT, Farfetch, Lamoda, Depop, Vinted, Poizon — готовые поисковые запросы в одно нажатие.</p>
+        <p>Grailed, StockX, GOAT, Farfetch, Lamoda, Depop, Vinted, Poizon — готовые поисковые запросы.</p>
       </div>
 
-      <div class="feat-card">
-        <div class="feat-card__icon">
-          <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><path d="M14 4l2 6h6l-5 4 2 6-5-4-5 4 2-6-5-4h6l2-6z" stroke="#B7FF3C" stroke-width="1.5" stroke-linejoin="round"/></svg>
+      <div class="feat">
+        <div class="feat__icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 3l2 6h6L15 13l2 6-5-3.5L7 19l2-6-5-4h6l2-6z" stroke="#B7FF3C" stroke-width="1.5" stroke-linejoin="round"/></svg>
         </div>
         <h3>Стилевой поиск</h3>
-        <p>Если бренд не определён — AI анализирует силуэт и стиль, подбирает похожие бренды и запросы.</p>
+        <p>Если бренд не определён — AI анализирует силуэт и стиль, подбирает похожие бренды.</p>
       </div>
 
-      <div class="feat-card">
-        <div class="feat-card__icon">
-          <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><path d="M6 14a8 8 0 1016 0 8 8 0 00-16 0z" stroke="#B7FF3C" stroke-width="1.5"/><path d="M14 10v4l3 3" stroke="#B7FF3C" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <div class="feat">
+        <div class="feat__icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 8v4l3 3" stroke="#B7FF3C" stroke-width="1.5" stroke-linecap="round"/><circle cx="12" cy="12" r="9" stroke="#B7FF3C" stroke-width="1.5"/></svg>
         </div>
         <h3>История запросов</h3>
         <p>Все результаты сохраняются. Делись находками прямо в Telegram одним нажатием.</p>
       </div>
 
-      <div class="feat-card">
-        <div class="feat-card__icon">
-          <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><path d="M14 4C8.48 4 4 8.48 4 14s4.48 10 10 10 10-4.48 10-10S19.52 4 14 4zm3.93 6.47-1.17 5.53c-.08.38-.32.47-.64.3l-1.77-1.3-.85.82c-.09.09-.18.18-.36.18l.13-1.82 3.27-2.96c.14-.13-.03-.2-.22-.07L9.9 13.78l-1.76-.55c-.38-.12-.39-.38.08-.56l6.77-2.61c.32-.11.59.08.49.56-.01 0-.01 0 0 0z" fill="#B7FF3C"/></svg>
+      <div class="feat">
+        <div class="feat__icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.93 6.47-1.67 7.87c-.12.54-.45.67-.91.42l-2.52-1.86-1.22 1.17c-.13.13-.25.25-.51.25l.18-2.58 4.67-4.22c.2-.18-.04-.28-.32-.1L7.6 14.26 5.1 13.5c-.54-.17-.55-.54.11-.8l9.67-3.73c.45-.16.84.11.7.8z" fill="#B7FF3C"/></svg>
         </div>
         <h3>Нативный Telegram</h3>
-        <p>Работает прямо в мессенджере. Авторизация через Telegram — никаких паролей и форм.</p>
+        <p>Работает прямо в мессенджере. Авторизация через Telegram — никаких паролей.</p>
       </div>
 
-      <div class="feat-card">
-        <div class="feat-card__icon">
-          <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><path d="M6 18l4-4 4 4 8-8" stroke="#B7FF3C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="4" y="4" width="20" height="20" rx="3" stroke="#B7FF3C" stroke-width="1.5"/></svg>
+      <div class="feat">
+        <div class="feat__icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M2 7h20M7 7V4a1 1 0 011-1h8a1 1 0 011 1v3M19 7v13a1 1 0 01-1 1H6a1 1 0 01-1-1V7" stroke="#B7FF3C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </div>
         <h3>Оценка цены</h3>
-        <p>AI даёт примерный ценовой диапазон и список маркетплейсов, актуальных для конкретного бренда.</p>
+        <p>Примерный ценовой диапазон и список маркетплейсов для конкретного бренда и категории.</p>
       </div>
+
     </div>
   </div>
 </section>
 
-<!-- CTA -->
-<section class="cta">
+<!-- ═══ CTA ═══ -->
+<section class="cta-sec">
   <div class="container">
-    <div class="cta__box">
-      <div class="cta__glow"></div>
-      <div class="cta__content">
-        <h2>Нашёл крутую шмотку<br/>и не знаешь бренд?</h2>
-        <p>Загрузи фото — узнаешь бренд, цену и где купить за 30 секунд.</p>
-        <a href="https://t.me/streetwearfinder_bot/app" class="btn btn--green btn--lg" target="_blank" rel="noopener">
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 0C4.48 0 0 4.48 0 10s4.48 10 10 10 10-4.48 10-10S15.52 0 10 0zm4.93 6.47-1.67 7.87c-.12.54-.45.67-.91.42l-2.52-1.86-1.22 1.17c-.13.13-.25.25-.51.25l.18-2.58 4.67-4.22c.2-.18-.04-.28-.32-.1L5.6 12.26 3.1 11.5c-.54-.17-.55-.54.11-.8l9.67-3.73c.45-.16.84.11.7.8z" fill="#0B0B0D"/></svg>
-          Открыть @streetwearfinder_bot
-        </a>
-      </div>
+    <div class="cta-box">
+      <div class="cta-box__glow"></div>
+      <h2>Нашёл крутую шмотку<br>и не знаешь бренд?</h2>
+      <p>Загрузи фото — узнаешь бренд, цену и где купить за 30 секунд.</p>
+      <a href="https://t.me/streetwearfinder_bot/app" class="btn btn--green btn--lg" target="_blank" rel="noopener">
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M10 0C4.48 0 0 4.48 0 10s4.48 10 10 10 10-4.48 10-10S15.52 0 10 0zm4.93 6.47-1.67 7.87c-.12.54-.45.67-.91.42l-2.52-1.86-1.22 1.17c-.13.13-.25.25-.51.25l.18-2.58 4.67-4.22c.2-.18-.04-.28-.32-.1L5.6 12.26 3.1 11.5c-.54-.17-.55-.54.11-.8l9.67-3.73c.45-.16.84.11.7.8z" fill="#0B0B0D"/></svg>
+        Открыть @streetwearfinder_bot
+      </a>
     </div>
   </div>
 </section>
 
-<!-- FAQ -->
-<section id="faq" class="faq">
-  <div class="container faq__inner">
-    <div class="faq__left">
-      <div class="section-eyebrow">FAQ</div>
-      <h2 class="section-title">Частые<br/>вопросы</h2>
-      <p class="faq__hint">Не нашёл ответ? Пиши <a href="https://t.me/streetwearfinder_bot" target="_blank" rel="noopener">@streetwearfinder_bot</a></p>
+<!-- ═══ FAQ ═══ -->
+<section id="faq" class="section">
+  <div class="container faq-wrap">
+    <div class="faq-left">
+      <div class="eyebrow">FAQ</div>
+      <h2 class="sec-title">Частые<br>вопросы</h2>
+      <p class="faq-hint">Не нашёл ответ?<br>Пиши <a href="https://t.me/streetwearfinder_bot" target="_blank" rel="noopener">@streetwearfinder_bot</a></p>
     </div>
-    <div class="faq__list">
-      <details class="faq__item">
+    <div class="faq-list">
+      <details class="faq-item">
         <summary>Какие форматы фото поддерживаются?</summary>
-        <p>JPEG, PNG и WebP. Максимальный размер файла — 5 МБ. Изображение автоматически оптимизируется перед анализом.</p>
+        <p>JPEG, PNG и WebP. Максимальный размер — 5 МБ. Изображение автоматически оптимизируется перед анализом.</p>
       </details>
-
-      <details class="faq__item">
+      <details class="faq-item">
         <summary>Как долго длится анализ?</summary>
         <p>Обычно 15–30 секунд. В редких случаях до 60 секунд при сложных изображениях или высокой нагрузке.</p>
       </details>
-
-      <details class="faq__item">
+      <details class="faq-item">
         <summary>Что если бренд не определяется?</summary>
-        <p>При уверенности ниже 50% включается стилевой режим: AI анализирует силуэт, крой и детали, и подбирает похожие бренды и поисковые запросы для маркетплейсов.</p>
+        <p>При уверенности ниже 50% включается стилевой режим: AI анализирует силуэт, крой и детали, подбирает похожие бренды и поисковые запросы для маркетплейсов.</p>
       </details>
-
-      <details class="faq__item">
+      <details class="faq-item">
         <summary>Какие маркетплейсы поддерживаются?</summary>
-        <p>Grailed, StockX, GOAT, Farfetch, Lamoda, Depop, Vinted, Poizon. Список формируется под конкретный бренд и регион автоматически.</p>
+        <p>Grailed, StockX, GOAT, Farfetch, Lamoda, Depop, Vinted, Poizon. Список формируется под конкретный бренд автоматически.</p>
       </details>
-
-      <details class="faq__item">
+      <details class="faq-item">
         <summary>Нужно ли устанавливать приложение?</summary>
-        <p>Нет. Streetwear Finder работает как Telegram Mini App — открывается прямо в Telegram без установки. Найди бота <a href="https://t.me/streetwearfinder_bot" target="_blank" rel="noopener">@streetwearfinder_bot</a> и нажми Запустить.</p>
+        <p>Нет. Streetwear Finder — это Telegram Mini App. Открывается прямо в мессенджере без установки. Найди <a href="https://t.me/streetwearfinder_bot" target="_blank" rel="noopener">@streetwearfinder_bot</a> и нажми Запустить.</p>
       </details>
-
-      <details class="faq__item">
+      <details class="faq-item">
         <summary>Мои фото куда-то сохраняются?</summary>
-        <p>Фото загружаются на сервер для анализа и сохраняются в твоей истории. Удалить любую запись можно прямо в приложении.</p>
+        <p>Фото загружаются для анализа и сохраняются в истории. Удалить любую запись можно прямо в приложении.</p>
       </details>
     </div>
   </div>
 </section>
 
-<!-- FOOTER -->
+<!-- ═══ FOOTER ═══ -->
 <footer id="contacts" class="footer">
   <div class="container footer__inner">
     <a href="/" class="logo">
-      <svg class="logo__img" width="32" height="32" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="8" width="112" height="112" rx="28" fill="#0B0B0D" stroke="#B7FF3C" stroke-width="6"/><path d="M36 40H92" stroke="#F5F2EA" stroke-width="8" stroke-linecap="round"/><path d="M36 64H74" stroke="#F5F2EA" stroke-width="8" stroke-linecap="round"/><path d="M36 88H58" stroke="#F5F2EA" stroke-width="8" stroke-linecap="round"/><circle cx="88" cy="84" r="12" fill="#B7FF3C"/></svg>
-      <div class="logo__text">
-        <span class="logo__top">STREETWEAR</span>
-        <span class="logo__bot">FINDER</span>
+      <svg width="28" height="28" viewBox="0 0 128 128" fill="none"><rect x="8" y="8" width="112" height="112" rx="28" fill="#0B0B0D" stroke="#B7FF3C" stroke-width="6"/><path d="M36 40H92" stroke="#F5F2EA" stroke-width="8" stroke-linecap="round"/><path d="M36 64H74" stroke="#F5F2EA" stroke-width="8" stroke-linecap="round"/><path d="M36 88H58" stroke="#F5F2EA" stroke-width="8" stroke-linecap="round"/><circle cx="88" cy="84" r="12" fill="#B7FF3C"/></svg>
+      <div>
+        <div class="logo__top">STREETWEAR</div>
+        <div class="logo__bot">FINDER</div>
       </div>
     </a>
     <p class="footer__copy">© 2026 Streetwear Finder</p>
-    <div class="footer__links">
-      <a href="https://t.me/streetwearfinder_bot" target="_blank" rel="noopener">
-        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 0C4.48 0 0 4.48 0 10s4.48 10 10 10 10-4.48 10-10S15.52 0 10 0zm4.93 6.47-1.67 7.87c-.12.54-.45.67-.91.42l-2.52-1.86-1.22 1.17c-.13.13-.25.25-.51.25l.18-2.58 4.67-4.22c.2-.18-.04-.28-.32-.1L5.6 12.26 3.1 11.5c-.54-.17-.55-.54.11-.8l9.67-3.73c.45-.16.84.11.7.8z" fill="#B7FF3C"/></svg>
-        Telegram
-      </a>
-    </div>
+    <a href="https://t.me/streetwearfinder_bot" class="footer__tg" target="_blank" rel="noopener">
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 0C4.48 0 0 4.48 0 10s4.48 10 10 10 10-4.48 10-10S15.52 0 10 0zm4.93 6.47-1.67 7.87c-.12.54-.45.67-.91.42l-2.52-1.86-1.22 1.17c-.13.13-.25.25-.51.25l.18-2.58 4.67-4.22c.2-.18-.04-.28-.32-.1L5.6 12.26 3.1 11.5c-.54-.17-.55-.54.11-.8l9.67-3.73c.45-.16.84.11.7.8z" fill="#B7FF3C"/></svg>
+      @streetwearfinder_bot
+    </a>
   </div>
 </footer>
 
