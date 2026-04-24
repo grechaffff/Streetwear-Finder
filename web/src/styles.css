@@ -929,6 +929,12 @@ button {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   padding: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.history-card:hover {
+  border-color: rgba(183, 255, 60, 0.35);
 }
 
 .history-image-shell {

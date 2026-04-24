@@ -118,11 +118,12 @@ func main() {
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.Auth(jwtSecret))
 
-			r.Post("/image/analyze", imageHandler.Analyze)
 			r.Get("/image/{id}/result", imageHandler.GetResult)
-
 			r.Get("/history", historyHandler.List)
 			r.Delete("/history/{id}", historyHandler.Delete)
+
+			// Анализ с rate limiting
+			r.With(middleware.RateLimit(rdb)).Post("/image/analyze", imageHandler.Analyze)
 		})
 	})
 

@@ -560,8 +560,16 @@ export default function App() {
             const isPublicUrl = item.image_url
               && !item.image_url.startsWith('local://')
               && !item.image_url.includes('minio:');
+
+            const openResult = () => {
+              const mapped = mapApiQueryToResult(item);
+              setResult(mapped);
+              setImageUrl(isPublicUrl ? item.image_url : '');
+              setScreen(confidence < 50 ? 'low-confidence' : 'result');
+            };
+
             return (
-              <article key={item.id} className="history-card">
+              <article key={item.id} className="history-card" onClick={openResult}>
                 <div className="history-image-shell">
                   {isPublicUrl
                     ? <img src={item.image_url} alt={brand} className="history-image" />
@@ -581,7 +589,8 @@ export default function App() {
                   className="history-delete"
                   type="button"
                   aria-label="Удалить"
-                  onClick={async () => {
+                  onClick={async (e) => {
+                    e.stopPropagation();
                     await deleteHistoryItem(item.id).catch(() => null);
                     setHistory((prev) => prev.filter((q) => q.id !== item.id));
                   }}
