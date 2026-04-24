@@ -1218,3 +1218,24 @@ button {
   padding: 0 16px 24px;
   flex-shrink: 0;
 }
+
+/* ── Result note expand ──────────────────────────────────── */
+
+.result-note-wrap {
+  margin: 10px 0 0;
+}
+
+.result-note-wrap .result-note {
+  margin: 0;
+}
+
+.result-note-toggle {
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 0 0;
+  cursor: pointer;
+  line-height: 1;
+}
