@@ -42,6 +42,7 @@ type TelegramConfig struct {
 	BotToken   string
 	AppURL     string
 	WebhookURL string
+	OwnerID    int64
 }
 
 type ClaudeConfig struct {
@@ -75,6 +76,7 @@ func Load() (*Config, error) {
 			BotToken:   getEnv("TELEGRAM_BOT_TOKEN", ""),
 			AppURL:     getEnv("TELEGRAM_APP_URL", ""),
 			WebhookURL: getEnv("TELEGRAM_WEBHOOK_URL", ""),
+			OwnerID:    parseInt64(getEnv("TELEGRAM_OWNER_ID", "0")),
 		},
 		Claude: ClaudeConfig{
 			APIKey: getEnv("CLAUDE_API_KEY", ""),
@@ -99,4 +101,9 @@ func getEnv(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+func parseInt64(s string) int64 {
+	v, _ := strconv.ParseInt(s, 10, 64)
+	return v
 }

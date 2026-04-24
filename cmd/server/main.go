@@ -56,6 +56,7 @@ func main() {
 	// Repositories
 	userRepo := repository.NewUserRepository(db)
 	queryRepo := repository.NewQueryRepository(db)
+	statsRepo := repository.NewStatsRepository(db)
 
 	// JWT secret (можно вынести в конфиг)
 	jwtSecret := os.Getenv("JWT_SECRET")
@@ -85,7 +86,7 @@ func main() {
 	authHandler := handler.NewAuthHandler(userRepo, rdb, cfg.Telegram.BotToken, jwtSecret)
 	imageHandler := handler.NewImageHandler(queryRepo, userRepo, visionSvc, s3Client)
 	historyHandler := handler.NewHistoryHandler(queryRepo)
-	botHandler := handler.NewBotHandler(cfg.Telegram.BotToken, cfg.Telegram.AppURL)
+	botHandler := handler.NewBotHandler(cfg.Telegram.BotToken, cfg.Telegram.AppURL, cfg.Telegram.OwnerID, statsRepo)
 
 	// Router
 	r := chi.NewRouter()
@@ -136,6 +137,7 @@ func main() {
 			log.Printf("warning: set webhook: %v", err)
 		}
 	}
+	go botHandler.NotifyStartup()
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.Server.Port,
@@ -155,6 +157,8 @@ func main() {
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
+
+	botHandler.NotifyShutdown()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
