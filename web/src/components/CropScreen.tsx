@@ -1,6 +1,6 @@
-import { useCallback, useState } from 'react';
-import Cropper from 'react-easy-crop';
-import type { Area } from 'react-easy-crop';
+import { useCallback, useRef, useState } from 'react';
+import ReactCrop, { type Crop, type PixelCrop, centerCrop, makeAspectCrop } from 'react-image-crop';
+import 'react-image-crop/dist/ReactCrop.css';
 
 interface CropScreenProps {
   imageUrl: string;
@@ -9,49 +9,59 @@ interface CropScreenProps {
   onBack: () => void;
 }
 
-async function getCroppedBlob(imageSrc: string, cropArea: Area): Promise<Blob> {
-  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-    const i = new Image();
-    i.onload = () => resolve(i);
-    i.onerror = reject;
-    i.src = imageSrc;
-  });
-
+async function getCroppedBlob(img: HTMLImageElement, cropPx: PixelCrop): Promise<Blob> {
   const canvas = document.createElement('canvas');
-  canvas.width = cropArea.width;
-  canvas.height = cropArea.height;
+  const scaleX = img.naturalWidth / img.width;
+  const scaleY = img.naturalHeight / img.height;
+
+  canvas.width = Math.round(cropPx.width * scaleX);
+  canvas.height = Math.round(cropPx.height * scaleY);
+
   const ctx = canvas.getContext('2d')!;
   ctx.drawImage(
     img,
-    cropArea.x, cropArea.y,
-    cropArea.width, cropArea.height,
+    cropPx.x * scaleX,
+    cropPx.y * scaleY,
+    cropPx.width * scaleX,
+    cropPx.height * scaleY,
     0, 0,
-    cropArea.width, cropArea.height,
+    canvas.width,
+    canvas.height,
   );
 
   return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob);
-      else reject(new Error('canvas toBlob failed'));
-    }, 'image/jpeg', 0.92);
+    canvas.toBlob(
+      (blob) => { if (blob) resolve(blob); else reject(new Error('toBlob failed')); },
+      'image/jpeg',
+      0.92,
+    );
   });
 }
 
+function initCrop(width: number, height: number): Crop {
+  return centerCrop(
+    makeAspectCrop({ unit: '%', width: 80 }, width / height, width, height),
+    width,
+    height,
+  );
+}
+
 export function CropScreen({ imageUrl, onDone, onSkip, onBack }: CropScreenProps) {
-  const [crop, setCrop] = useState({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState(1);
-  const [croppedArea, setCroppedArea] = useState<Area | null>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const [crop, setCrop] = useState<Crop>();
+  const [completedCrop, setCompletedCrop] = useState<PixelCrop>();
   const [loading, setLoading] = useState(false);
 
-  const onCropComplete = useCallback((_: Area, areaPixels: Area) => {
-    setCroppedArea(areaPixels);
+  const onImageLoad = useCallback((e: React.SyntheticEvent<HTMLImageElement>) => {
+    const { width, height } = e.currentTarget;
+    setCrop(initCrop(width, height));
   }, []);
 
   const handleDone = async () => {
-    if (!croppedArea) return;
+    if (!imgRef.current || !completedCrop) return;
     setLoading(true);
     try {
-      const blob = await getCroppedBlob(imageUrl, croppedArea);
+      const blob = await getCroppedBlob(imgRef.current, completedCrop);
       const file = new File([blob], 'cropped.jpg', { type: 'image/jpeg' });
       onDone(file);
     } finally {
@@ -67,44 +77,35 @@ export function CropScreen({ imageUrl, onDone, onSkip, onBack }: CropScreenProps
         <button className="crop-skip-btn" type="button" onClick={onSkip}>Пропустить</button>
       </div>
 
-      <div className="crop-hint">Выдели одежду — это повысит точность распознавания</div>
-
-      <div className="crop-area">
-        <Cropper
-          image={imageUrl}
-          crop={crop}
-          zoom={zoom}
-          aspect={undefined}
-          onCropChange={setCrop}
-          onZoomChange={setZoom}
-          onCropComplete={onCropComplete}
-          style={{
-            containerStyle: { background: '#0b0b0d' },
-            cropAreaStyle: {
-              border: '2px solid #b7ff3c',
-              boxShadow: '0 0 0 9999px rgba(0,0,0,0.55)',
-            },
-          }}
-          objectFit="contain"
-        />
+      <div className="crop-hint">
+        Тяни за углы и края рамки — выдели одежду для точного распознавания
       </div>
 
-      <div className="crop-zoom-row">
-        <span className="crop-zoom-icon">−</span>
-        <input
-          className="crop-zoom-slider"
-          type="range"
-          min={1}
-          max={3}
-          step={0.05}
-          value={zoom}
-          onChange={(e) => setZoom(Number(e.target.value))}
-        />
-        <span className="crop-zoom-icon">+</span>
+      <div className="crop-area">
+        <ReactCrop
+          crop={crop}
+          onChange={setCrop}
+          onComplete={setCompletedCrop}
+          ruleOfThirds
+          style={{ maxHeight: '100%', maxWidth: '100%' }}
+        >
+          <img
+            ref={imgRef}
+            src={imageUrl}
+            alt="crop"
+            onLoad={onImageLoad}
+            style={{ maxHeight: '100%', maxWidth: '100%', display: 'block' }}
+          />
+        </ReactCrop>
       </div>
 
       <div className="crop-actions">
-        <button className="primary-button" type="button" onClick={handleDone} disabled={loading}>
+        <button
+          className="primary-button"
+          type="button"
+          onClick={handleDone}
+          disabled={loading || !completedCrop}
+        >
           {loading ? <span className="btn-spinner" /> : 'Готово — распознать'}
         </button>
       </div>

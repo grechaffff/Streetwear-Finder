@@ -1185,33 +1185,31 @@ button {
 }
 
 .crop-area {
-  position: relative;
   flex: 1;
   min-height: 0;
-}
-
-.crop-zoom-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 14px 20px;
-  flex-shrink: 0;
+  justify-content: center;
+  overflow: hidden;
+  padding: 8px;
 }
 
-.crop-zoom-icon {
-  color: var(--text-secondary);
-  font-size: 18px;
-  font-weight: 300;
-  width: 20px;
-  text-align: center;
-  user-select: none;
+/* react-image-crop overrides */
+.ReactCrop {
+  max-height: 100%;
+  max-width: 100%;
 }
-
-.crop-zoom-slider {
-  flex: 1;
-  height: 4px;
-  accent-color: var(--accent);
-  cursor: pointer;
+.ReactCrop__crop-selection {
+  border: 2px solid #b7ff3c !important;
+  box-shadow: 0 0 0 9999px rgba(0,0,0,0.55) !important;
+}
+.ReactCrop__drag-handle::after {
+  background-color: #b7ff3c !important;
+  border: 1px solid #b7ff3c !important;
+}
+.ReactCrop__rule-of-thirds-vt,
+.ReactCrop__rule-of-thirds-hz {
+  border-color: rgba(183,255,60,.25) !important;
 }
 
 .crop-actions {
