@@ -28,6 +28,7 @@ declare global {
         initData: string;
         ready(): void;
         expand(): void;
+        openTelegramLink(url: string): void;
       };
     };
   }
@@ -52,6 +53,17 @@ export default function App() {
   const [queriesUsed, setQueriesUsed] = useState(0);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const shareResult = (brand: string, confidence: number) => {
+    const text = `👕 Нашёл бренд ${brand} через Streetwear Finder!\nУверенность: ${confidence}%\n\nПопробуй сам 👇`;
+    const url = 'https://streetwearfinder.com';
+    const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
+    if (window.Telegram?.WebApp) {
+      window.Telegram.WebApp.openTelegramLink(shareUrl);
+    } else {
+      window.open(shareUrl, '_blank');
+    }
+  };
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -446,6 +458,13 @@ export default function App() {
       <div className="actions-stack">
         <button className="primary-button" type="button" onClick={resetFlow}>
           Загрузить ещё фото
+        </button>
+        <button
+          className="share-button"
+          type="button"
+          onClick={() => shareResult(activeResult.brand, activeResult.confidence)}
+        >
+          ✈️ Поделиться в Telegram
         </button>
       </div>
     </AppShell>
