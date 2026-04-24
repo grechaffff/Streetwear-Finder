@@ -17,42 +17,27 @@ const TgIcon = () => (
   </svg>
 );
 
-/* clothing SVG silhouettes for product cards */
-const HoodieIcon = () => (
-  <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
-    <path d="M16 8C16 8 12 10 8 16L4 28h8v14h24V28h8L40 16c-4-6-8-8-8-8l-4 6c-1.5 2-4.5 2-4.5 2S21.5 16 20 14L16 8Z" fill="#1e2530" stroke="#c6ff2c" strokeWidth="1.2" strokeLinejoin="round"/>
-    <circle cx="24" cy="11" r="3" fill="#1e2530" stroke="#c6ff2c" strokeWidth="1.2"/>
-  </svg>
-);
-
-const SneakerIcon = () => (
-  <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
-    <path d="M6 30c0 0 2-8 8-10l6-2 10 2 8-4 4 4-4 4-4-2-8 4H10l-2 4H6V30Z" fill="#1e2530" stroke="#c6ff2c" strokeWidth="1.2" strokeLinejoin="round"/>
-    <path d="M10 36h28l2-4H8l2 4Z" fill="#1e2530" stroke="#c6ff2c" strokeWidth="1.2" strokeLinejoin="round"/>
-  </svg>
-);
-
-const CapIcon = () => (
-  <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
-    <path d="M10 26C10 18 16 12 24 12S38 18 38 26H10Z" fill="#1e2530" stroke="#c6ff2c" strokeWidth="1.2"/>
-    <path d="M8 26h32v4a2 2 0 01-2 2H10a2 2 0 01-2-2V26Z" fill="#1e2530" stroke="#c6ff2c" strokeWidth="1.2"/>
-    <path d="M38 28l4 2-2 4-4-2" fill="#1e2530" stroke="#c6ff2c" strokeWidth="1.2" strokeLinejoin="round"/>
-    <path d="M20 14v6" stroke="#c6ff2c" strokeWidth="1.2" strokeLinecap="round"/>
-  </svg>
-);
-
-const JacketIcon = () => (
-  <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
-    <path d="M18 6l-10 8-4 14h8V42h24V28h8L40 14 30 6l-6 8-6-8Z" fill="#1e2530" stroke="#c6ff2c" strokeWidth="1.2" strokeLinejoin="round"/>
-    <path d="M24 14v28" stroke="#c6ff2c" strokeWidth="1.2" strokeLinecap="round"/>
-  </svg>
-);
-
 const floatCards = [
-  { cls: "fc--tl", Icon: HoodieIcon,  brand: "Stüssy",      cat: "Hoodie",    conf: 96 },
-  { cls: "fc--tr", Icon: SneakerIcon, brand: "Nike",         cat: "Sneakers",  conf: 91 },
-  { cls: "fc--bl", Icon: JacketIcon,  brand: "Carhartt WIP", cat: "Jacket",    conf: 83 },
-  { cls: "fc--br", Icon: CapIcon,     brand: "Supreme",      cat: "Cap",       conf: 88 },
+  {
+    cls: "fc--tl",
+    img: "https://images.unsplash.com/photo-1556821840-3a63f15732d2?w=120&h=120&fit=crop&crop=center",
+    brand: "Stüssy", cat: "Hoodie", conf: 96,
+  },
+  {
+    cls: "fc--tr",
+    img: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=120&h=120&fit=crop&crop=center",
+    brand: "Nike", cat: "Sneakers", conf: 91,
+  },
+  {
+    cls: "fc--bl",
+    img: "https://images.unsplash.com/photo-1551537482-f2075a1d41f2?w=120&h=120&fit=crop&crop=center",
+    brand: "Carhartt WIP", cat: "Jacket", conf: 83,
+  },
+  {
+    cls: "fc--br",
+    img: "https://images.unsplash.com/photo-1588850561407-ed78c282e89b?w=120&h=120&fit=crop&crop=center",
+    brand: "Supreme", cat: "Cap", conf: 88,
+  },
 ];
 
 export default function Hero() {
@@ -146,9 +131,9 @@ export default function Hero() {
         <div className="hero__right">
 
           {/* floating product cards */}
-          {floatCards.map(({ cls, Icon, brand, cat, conf }) => (
+          {floatCards.map(({ cls, img, brand, cat, conf }) => (
             <div key={brand} className={`fc ${cls}`}>
-              <div className="fc__img"><Icon /></div>
+              <img className="fc__img" src={img} alt={brand} loading="lazy" />
               <div className="fc__body">
                 <div className="fc__brand">{brand}</div>
                 <div className="fc__cat">{cat}</div>

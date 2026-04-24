@@ -138,11 +138,11 @@
 }
 
 .fc__img {
-  width: 52px; height: 52px; flex-shrink: 0;
-  background: linear-gradient(135deg, #0f1520, #1a2030);
+  width: 56px; height: 56px; flex-shrink: 0;
   border-radius: 12px;
-  display: flex; align-items: center; justify-content: center;
-  border: 1px solid rgba(198,255,44,.1);
+  object-fit: cover;
+  border: 1px solid rgba(198,255,44,.15);
+  background: #0f1520;
 }
 .fc__brand { font-size: 13px; font-weight: 700; margin-bottom: 2px; }
 .fc__cat   { font-size: 10px; color: #6b7280; margin-bottom: 6px; }
