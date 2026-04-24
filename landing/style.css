@@ -46,8 +46,13 @@ body {
 .logo__img {
   width: 32px;
   height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  max-width: 32px;
+  max-height: 32px;
   border-radius: 8px;
-  object-fit: contain;
+  flex-shrink: 0;
+  display: block;
 }
 .logo__text {
   display: flex;
@@ -299,8 +304,11 @@ body {
 .papp__logo {
   width: 26px;
   height: 26px;
+  min-width: 26px;
+  max-width: 26px;
   border-radius: 6px;
-  object-fit: contain;
+  flex-shrink: 0;
+  display: block;
 }
 .papp__title {
   font-size: 8px;
