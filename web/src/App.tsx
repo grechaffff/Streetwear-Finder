@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell } from './components/AppShell';
 import { Onboarding } from './components/Onboarding';
 import { UploadCard } from './components/UploadCard';
+import { CropScreen } from './components/CropScreen';
 import { Accordion } from './components/Accordion';
 import { ResultHero } from './components/ResultHero';
 import { SimilarItemCard } from './components/SimilarItemCard';
@@ -115,9 +116,19 @@ export default function App() {
     if (imageUrl.startsWith('blob:')) URL.revokeObjectURL(imageUrl);
     setSelectedFile(file);
     setImageUrl(URL.createObjectURL(file));
-    setScreen('preview');
-    // reset input so same file can be picked again
+    setScreen('crop');
     event.target.value = '';
+  };
+
+  const handleCropDone = (croppedFile: File) => {
+    if (imageUrl.startsWith('blob:')) URL.revokeObjectURL(imageUrl);
+    setSelectedFile(croppedFile);
+    setImageUrl(URL.createObjectURL(croppedFile));
+    setScreen('preview');
+  };
+
+  const handleCropSkip = () => {
+    setScreen('preview');
   };
 
   const startAnalysis = async () => {
@@ -667,6 +678,14 @@ export default function App() {
         {screen === 'splash' && renderSplash()}
         {screen === 'onboarding' && renderOnboarding()}
         {screen === 'home' && renderHome()}
+        {screen === 'crop' && (
+          <CropScreen
+            imageUrl={imageUrl}
+            onDone={handleCropDone}
+            onSkip={handleCropSkip}
+            onBack={() => setScreen('home')}
+          />
+        )}
         {screen === 'preview' && renderPreview()}
         {screen === 'analyze' && renderAnalyze()}
         {screen === 'result' && renderResult()}

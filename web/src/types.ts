@@ -2,6 +2,7 @@ export type Screen =
   | 'splash'
   | 'onboarding'
   | 'home'
+  | 'crop'
   | 'preview'
   | 'analyze'
   | 'result'
