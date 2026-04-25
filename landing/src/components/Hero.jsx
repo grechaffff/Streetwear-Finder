@@ -110,20 +110,14 @@ export default function Hero() {
 
         {/* RIGHT */}
         <div className="hero__right">
-
-          {/* floating clothing cards */}
-          {cards.map(({ img, alt, cls }) => (
-            <div key={cls} className={`fcard ${cls}`}>
-              <img src={img} alt={alt} className="fcard__img" />
-            </div>
-          ))}
-
-          {/* phone mockup */}
           <div className="hero__phone-wrap">
+            {cards.map(({ img, alt, cls }) => (
+              <div key={cls} className={`fcard ${cls}`}>
+                <img src={img} alt={alt} className="fcard__img" />
+              </div>
+            ))}
             <img src="/phone-app.png" alt="Streetwear Finder App" className="hero__phone-img" />
-            <div className="hero__phone-glow" />
           </div>
-
         </div>
       </div>
     </section>
