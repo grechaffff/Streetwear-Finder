@@ -1187,11 +1187,15 @@ button {
 .crop-area {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
-  padding: 8px;
+  position: relative;
+}
+
+.crop-zoom-wrapper {
+  flex-shrink: 0;
 }
 
 /* react-image-crop overrides */
