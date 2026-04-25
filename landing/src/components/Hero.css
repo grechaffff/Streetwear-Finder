@@ -203,36 +203,42 @@
 /* ─── RIGHT / VISUAL ──────────────────────────────── */
 .hero__right {
   position: relative;
-  height: 700px;
+  height: 640px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
+/* Контейнер — задаёт область для floating items */
 .hero__visual {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-40%, -50%);
-  width: 920px;
+  position: relative;
+  width: 580px;
+  height: 580px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
+/* Телефон — центрируется внутри контейнера */
 .hv-phone {
-  width: 920px;
+  width: 280px;
   height: auto;
   display: block;
   position: relative;
   z-index: 2;
-  filter: drop-shadow(0 40px 80px rgba(0,0,0,.75));
+  filter: drop-shadow(0 24px 48px rgba(0,0,0,.7));
 }
 
 .hv-phone-glow {
   position: absolute;
-  bottom: 60px;
+  bottom: 40px;
   left: 50%;
   transform: translateX(-50%);
-  width: 300px;
-  height: 100px;
+  width: 200px;
+  height: 80px;
   background: var(--accent);
-  filter: blur(90px);
-  opacity: .10;
+  filter: blur(70px);
+  opacity: .13;
   z-index: 1;
   pointer-events: none;
 }
@@ -241,15 +247,15 @@
 .hv-item {
   position: absolute;
   z-index: 4;
-  width: 200px;
+  width: 185px;
   height: auto;
   animation: hv-float 5s ease-in-out infinite;
 }
 
-.hv-item--tl { top: 24px;    left:  -10px; transform: rotate(-7deg);  animation-delay: 0s;   }
-.hv-item--tr { top: 24px;    right: -10px; transform: rotate(7deg);   animation-delay: 1.4s; }
-.hv-item--bl { bottom: 24px; left:  -10px; transform: rotate(5deg);   animation-delay: 2.7s; }
-.hv-item--br { bottom: 24px; right: -10px; transform: rotate(-6deg);  animation-delay: 0.8s; }
+.hv-item--tl { top: 10px;    left:  10px;  transform: rotate(-7deg); animation-delay: 0s;   }
+.hv-item--tr { top: 10px;    right: 10px;  transform: rotate(7deg);  animation-delay: 1.4s; }
+.hv-item--bl { bottom: 10px; left:  10px;  transform: rotate(5deg);  animation-delay: 2.7s; }
+.hv-item--br { bottom: 10px; right: 10px;  transform: rotate(-6deg); animation-delay: 0.8s; }
 
 @keyframes hv-float {
   0%, 100% { translate: 0 0; }
@@ -258,10 +264,10 @@
 
 /* ─── RESPONSIVE ──────────────────────────────────── */
 @media (max-width: 1100px) {
-  .hero__visual { width: 720px; }
-  .hv-phone     { width: 720px; }
-  .hero__right  { height: 580px; }
-  .hv-item      { width: 165px; }
+  .hero__visual { width: 500px; height: 500px; }
+  .hv-phone     { width: 240px; }
+  .hv-item      { width: 160px; }
+  .hero__right  { height: 560px; }
 }
 
 @media (max-width: 880px) {
@@ -276,12 +282,11 @@
   }
   .hero__right {
     order: -1;
-    height: 460px;
-    overflow: visible;
+    height: 420px;
   }
-  .hero__visual { width: 560px; transform: translate(-50%, -50%); left: 50%; }
-  .hv-phone     { width: 560px; }
-  .hv-item      { width: 128px; }
+  .hero__visual { width: 380px; height: 380px; }
+  .hv-phone     { width: 190px; }
+  .hv-item      { width: 120px; }
 
   .hero__btns { flex-direction: column; }
   .hero__btn-main, .hero__btn-sec { width: 100%; justify-content: center; }
@@ -289,9 +294,9 @@
 
 @media (max-width: 480px) {
   .hero__right  { height: 340px; }
-  .hero__visual { width: 400px; }
-  .hv-phone     { width: 400px; }
-  .hv-item      { width: 95px; }
+  .hero__visual { width: 300px; height: 300px; }
+  .hv-phone     { width: 150px; }
+  .hv-item      { width: 90px; }
   .hv-item--bl, .hv-item--br { display: none; }
   .hero__stats  { gap: 14px; }
   .hero__stat-val { font-size: 22px; }
