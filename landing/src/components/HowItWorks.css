@@ -1,66 +1,90 @@
 .how {
-  border-top: 1px solid rgba(255,255,255,.07);
-  padding: 96px 24px;
-  background: #04070a;
-}
-.how__inner { max-width: 1240px; margin: 0 auto; }
-
-.how__eyebrow {
-  font-size: 11px; font-weight: 700;
-  letter-spacing: .12em; text-transform: uppercase;
-  color: #c6ff2c; margin-bottom: 10px;
-}
-.how__title {
-  font-size: clamp(28px, 4vw, 44px);
-  font-weight: 800; letter-spacing: -.03em;
-  margin-bottom: 56px;
+  padding: 96px 0;
+  background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 50%, var(--bg) 100%);
+  border-top: 1px solid var(--border);
 }
 
-.how__steps {
-  display: flex;
-  align-items: flex-start;
-  gap: 0;
-  margin-bottom: 64px;
+.how__head {
+  max-width: 540px;
+  margin-bottom: 52px;
 }
-.how__step { flex: 1; padding: 0 32px; }
-.how__step:first-child { padding-left: 0; }
-.how__step:last-child  { padding-right: 0; }
-.how__step-num {
-  font-size: 52px; font-weight: 900;
-  color: rgba(198,255,44,.10);
-  letter-spacing: -.05em; line-height: 1;
-  margin-bottom: 14px;
+.how__h2 { margin-bottom: 12px; }
+.how__sub {
+  font-size: 16px;
+  color: var(--text-2);
+  margin-top: 10px;
 }
-.how__step h3 { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
-.how__step p  { font-size: 14px; color: #9ea6b3; line-height: 1.65; }
 
-.how__arrow { flex-shrink: 0; padding-top: 76px; }
+/* Grid */
+.how__grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 52px;
+  position: relative;
+}
 
-.how__cta {
+.how__card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 28px 26px 32px;
+  position: relative;
+  transition: border-color .2s, transform .2s;
+}
+.how__card:hover {
+  border-color: rgba(198,255,44,.2);
+  transform: translateY(-3px);
+}
+
+.how__card-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  background: rgba(255,255,255,.03);
-  border: 1px solid rgba(255,255,255,.08);
-  border-radius: 20px;
-  padding: 32px 36px;
-  flex-wrap: wrap;
+  margin-bottom: 20px;
 }
-.how__cta p { font-size: 16px; color: #9ea6b3; }
-.how__btn {
-  display: inline-flex; align-items: center;
-  padding: 14px 28px; border-radius: 14px;
-  background: #c6ff2c; color: #0b0f15;
-  font-weight: 700; font-size: 15px;
-  transition: transform .18s, box-shadow .18s;
-  white-space: nowrap;
-}
-.how__btn:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(198,255,44,.28); }
 
-@media (max-width: 900px) {
-  .how__steps { flex-direction: column; gap: 36px; }
-  .how__step  { padding: 0; }
-  .how__arrow { display: none; }
-  .how__cta   { flex-direction: column; align-items: flex-start; }
+.how__icon {
+  width: 52px; height: 52px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(198,255,44,.07);
+  border: 1px solid rgba(198,255,44,.15);
+  border-radius: 14px;
+}
+
+.how__n {
+  font-size: 44px;
+  font-weight: 900;
+  letter-spacing: -.06em;
+  color: rgba(198,255,44,.11);
+  line-height: 1;
+  user-select: none;
+}
+
+.how__title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -.022em;
+  margin-bottom: 10px;
+}
+.how__desc {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text-2);
+}
+
+/* Connector line between cards */
+.how__connector {
+  display: none;
+}
+
+.how__bottom {
+  display: flex;
+  justify-content: center;
+}
+
+@media (max-width: 860px) {
+  .how { padding: 72px 0; }
+  .how__grid { grid-template-columns: 1fr; gap: 12px; }
+  .how__card { padding: 24px 22px 28px; }
 }

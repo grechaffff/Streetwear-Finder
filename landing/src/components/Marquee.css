@@ -1,0 +1,68 @@
+.mq {
+  overflow: hidden;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 0;
+  position: relative;
+  z-index: 5;
+}
+
+/* Fade edges */
+.mq::before,
+.mq::after {
+  content: '';
+  position: absolute;
+  top: 0; bottom: 0;
+  width: 100px;
+  z-index: 2;
+  pointer-events: none;
+}
+.mq::before {
+  left: 0;
+  background: linear-gradient(to right, var(--surface), transparent);
+}
+.mq::after {
+  right: 0;
+  background: linear-gradient(to left, var(--surface), transparent);
+}
+
+.mq__belt {
+  display: flex;
+  width: max-content;
+  animation: mq-scroll 28s linear infinite;
+}
+.mq__belt:hover { animation-play-state: paused; }
+
+@keyframes mq-scroll {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+
+.mq__track {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.mq__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 20px;
+  padding: 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  transition: color .2s;
+  cursor: default;
+}
+.mq__item:hover { color: var(--text-2); }
+
+.mq__sep {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 400;
+  opacity: .6;
+}

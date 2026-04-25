@@ -1,9 +1,109 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html { scroll-behavior: smooth; }
-body {
-  background: #05070b;
-  font-family: Inter, Arial, sans-serif;
-  color: #ffffff;
-  -webkit-font-smoothing: antialiased;
+
+:root {
+  --bg:          #05070a;
+  --surface:     #0b0f15;
+  --surface-2:   #111822;
+  --border:      rgba(255,255,255,.07);
+  --border-2:    rgba(255,255,255,.13);
+  --accent:      #c6ff2c;
+  --accent-low:  rgba(198,255,44,.07);
+  --accent-mid:  rgba(198,255,44,.16);
+  --accent-glow: rgba(198,255,44,.28);
+  --text:        #ffffff;
+  --text-2:      #9ea6b3;
+  --text-3:      #5c6475;
+  --max-w:       1280px;
+  --px:          48px;
+  --radius:      20px;
 }
-a { text-decoration: none; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  font-family: 'Inter', Arial, sans-serif;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+a { text-decoration: none; color: inherit; }
+
+.inner {
+  max-width: var(--max-w);
+  margin: 0 auto;
+  padding: 0 var(--px);
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 16px;
+}
+.eyebrow::before {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.section-h2 {
+  font-size: clamp(28px, 3.8vw, 52px);
+  font-weight: 800;
+  letter-spacing: -.035em;
+  line-height: 1.05;
+}
+
+/* ── Global Buttons ── */
+.btn-green {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 15px 28px;
+  border-radius: 16px;
+  font-weight: 700;
+  font-size: 15px;
+  background: var(--accent);
+  color: #05070a;
+  box-shadow: 0 0 32px var(--accent-glow);
+  transition: transform .15s ease, box-shadow .15s ease;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.btn-green:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 52px rgba(198,255,44,.5);
+}
+
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 15px 24px;
+  border-radius: 16px;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--text);
+  border: 1px solid var(--border-2);
+  background: transparent;
+  transition: border-color .15s ease, background .15s ease;
+  cursor: pointer;
+}
+.btn-ghost:hover {
+  border-color: rgba(198,255,44,.35);
+  background: var(--accent-low);
+}
+
+@media (max-width: 768px) {
+  :root { --px: 20px; }
+}
