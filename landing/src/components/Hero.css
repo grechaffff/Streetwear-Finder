@@ -24,7 +24,7 @@
 .hero__nav-wrap {
   position: relative;
   z-index: 10;
-  padding: 20px 24px 0;
+  padding: 12px 24px 0;
 }
 .hero__nav-inner {
   width: 100%;
@@ -83,12 +83,12 @@
 .hero__content {
   position: relative; z-index: 2;
   width: 100%;
-  padding: 24px 0 0 max(40px, calc(50vw - 580px));
+  padding: 0 0 0 max(40px, calc(50vw - 580px));
   display: grid;
   grid-template-columns: 540px 1fr;
   gap: 32px;
-  align-items: center;
-  min-height: calc(100vh - 90px);
+  align-items: flex-start;
+  padding-top: 16px;
 }
 
 /* ═══ LEFT ═══ */
@@ -162,11 +162,14 @@
 .fcard {
   position: absolute;
   z-index: 3;
-  border-radius: 20px;
+  border-radius: 22px;
   overflow: hidden;
   width: 210px;
+  padding: 10px;
+  background: #080c13;
+  border: 1px solid rgba(198,255,44,.22);
+  box-shadow: 0 0 24px rgba(198,255,44,.10), 0 8px 40px rgba(0,0,0,.7);
   animation: cardFloat 4s ease-in-out infinite;
-  box-shadow: 0 8px 40px rgba(0,0,0,.6);
 }
 
 /* positions around the phone */
