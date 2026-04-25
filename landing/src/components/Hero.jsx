@@ -10,10 +10,10 @@ const TgIcon = () => (
 );
 
 const cards = [
-  { img: "/HoodieTNF.png",      brand: "The North Face", cat: "Hoodie",       conf: 94, cls: "card--tl" },
-  { img: "/nikeBeasbole.png",   brand: "Nike",           cat: "Baseball Cap", conf: 91, cls: "card--tr" },
-  { img: "/nikeDinkLow.png",    brand: "Nike",           cat: "Dunk Low",     conf: 97, cls: "card--bl" },
-  { img: "/zip-hoodAdidas.png", brand: "Adidas",         cat: "Track Jacket", conf: 88, cls: "card--br" },
+  { img: "/hoodie-tnf.png",    alt: "The North Face Hoodie",  cls: "card--tl" },
+  { img: "/cap-nike.png",      alt: "Nike Baseball Cap",      cls: "card--tr" },
+  { img: "/shoe-nike.png",     alt: "Nike Dunk Low",          cls: "card--bl" },
+  { img: "/jacket-adidas.png", alt: "Adidas Track Jacket",    cls: "card--br" },
 ];
 
 export default function Hero() {
@@ -112,27 +112,15 @@ export default function Hero() {
         <div className="hero__right">
 
           {/* floating clothing cards */}
-          {cards.map(({ img, brand, cat, conf, cls }) => (
+          {cards.map(({ img, alt, cls }) => (
             <div key={cls} className={`fcard ${cls}`}>
-              <div className="fcard__img-wrap">
-                <img src={img} alt={brand} className="fcard__img" />
-              </div>
-              <div className="fcard__body">
-                <div className="fcard__brand">{brand}</div>
-                <div className="fcard__cat">{cat}</div>
-                <div className="fcard__bar-row">
-                  <div className="fcard__bar">
-                    <div className="fcard__fill" style={{ width: `${conf}%` }} />
-                  </div>
-                  <span className="fcard__conf">{conf}%</span>
-                </div>
-              </div>
+              <img src={img} alt={alt} className="fcard__img" />
             </div>
           ))}
 
           {/* phone mockup */}
           <div className="hero__phone-wrap">
-            <img src="/phone.png" alt="Streetwear Finder App" className="hero__phone-img" />
+            <img src="/phone-app.png" alt="Streetwear Finder App" className="hero__phone-img" />
             <div className="hero__phone-glow" />
           </div>
 

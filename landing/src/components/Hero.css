@@ -129,7 +129,7 @@
 /* ═══ RIGHT ═══ */
 .hero__right {
   position: relative;
-  height: 680px;
+  height: 720px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -142,7 +142,7 @@
   flex-shrink: 0;
 }
 .hero__phone-img {
-  width: 260px;
+  width: 300px;
   height: auto;
   display: block;
   filter: drop-shadow(0 32px 64px rgba(0,0,0,.7));
@@ -159,65 +159,35 @@
 .fcard {
   position: absolute;
   z-index: 3;
-  display: flex;
-  align-items: center;
-  gap: 0;
-  background: rgba(9,13,20,.92);
-  border: 1px solid rgba(198,255,44,.30);
-  border-radius: 18px;
-  box-shadow:
-    0 0 28px rgba(198,255,44,.15),
-    0 8px 40px rgba(0,0,0,.55);
+  border-radius: 20px;
   overflow: hidden;
-  width: 185px;
+  width: 210px;
   animation: cardFloat 4s ease-in-out infinite;
+  box-shadow: 0 8px 40px rgba(0,0,0,.6);
 }
 
 /* positions around the phone */
-.card--tl { top: 40px;   left: -10px;  animation-delay: 0s;   transform: rotate(-4deg); }
-.card--tr { top: 60px;   right: -10px; animation-delay: 1.1s; transform: rotate(4deg);  }
-.card--bl { bottom: 80px; left: -10px; animation-delay: 2.2s; transform: rotate(3deg);  }
-.card--br { bottom: 60px; right: -10px;animation-delay: 0.7s; transform: rotate(-3deg); }
+.card--tl { top: 30px;    left: -20px;  animation-delay: 0s;   transform: rotate(-3deg); }
+.card--tr { top: 50px;    right: -20px; animation-delay: 1.1s; transform: rotate(3deg);  }
+.card--bl { bottom: 70px; left: -20px;  animation-delay: 2.2s; transform: rotate(2deg);  }
+.card--br { bottom: 50px; right: -20px; animation-delay: 0.7s; transform: rotate(-2deg); }
 
 @keyframes cardFloat {
   0%, 100% { translate: 0 0; }
   50%       { translate: 0 -10px; }
 }
 
-.fcard__img-wrap {
-  width: 70px;
-  height: 70px;
-  flex-shrink: 0;
-  background: linear-gradient(135deg, #0e1420 0%, #192030 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
 .fcard__img {
-  width: 64px;
-  height: 64px;
-  object-fit: contain;
-  object-position: center;
+  width: 100%;
+  height: auto;
+  display: block;
 }
-
-.fcard__body {
-  flex: 1;
-  padding: 9px 11px;
-  min-width: 0;
-}
-.fcard__brand { font-size: 12px; font-weight: 700; margin-bottom: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fcard__cat   { font-size: 10px; color: #6b7280; margin-bottom: 6px; }
-.fcard__bar-row { display: flex; align-items: center; gap: 5px; }
-.fcard__bar  { flex: 1; height: 3px; background: rgba(255,255,255,.08); border-radius: 2px; overflow: hidden; }
-.fcard__fill { height: 100%; background: #c6ff2c; border-radius: 2px; }
-.fcard__conf { font-size: 10px; font-weight: 700; color: #c6ff2c; }
 
 /* ═══ RESPONSIVE ═══ */
 @media (max-width: 1080px) {
   .hero__right { height: 580px; }
   .hero__phone-img { width: 220px; }
-  .fcard { width: 165px; }
+  .fcard { width: 180px; }
 }
 
 @media (max-width: 860px) {
@@ -225,7 +195,7 @@
   .hero__content { grid-template-columns: 1fr; min-height: auto; padding-top: 16px; }
   .hero__right { order: -1; height: 480px; }
   .hero__phone-img { width: 190px; }
-  .fcard { width: 150px; }
+  .fcard { width: 155px; }
   .card--tl { left: 0; }
   .card--tr { right: 0; }
   .card--bl { left: 0; }
@@ -235,6 +205,7 @@
 @media (max-width: 560px) {
   .hero__right { height: 400px; }
   .hero__phone-img { width: 160px; }
+  .fcard { width: 130px; }
   .card--bl, .card--br { display: none; }
   .hero__btns { flex-direction: column; }
   .btn-green, .btn-ghost { width: 100%; justify-content: center; }
