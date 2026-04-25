@@ -10,10 +10,10 @@ const TgIcon = () => (
 );
 
 const items = [
-  { src: "/hoodie-tnf.png",    alt: "The North Face hoodie", cls: "hv-item--tl" },
-  { src: "/cap-nike.png",      alt: "Nike cap",              cls: "hv-item--tr" },
-  { src: "/jacket-adidas.png", alt: "Adidas jacket",         cls: "hv-item--bl" },
-  { src: "/shoe-nike.png",     alt: "Nike Dunk Low",         cls: "hv-item--br" },
+  { src: "/hoodie-tnf.png",    alt: "The North Face hoodie", cls: "hv-wrap--tl", delay: "0s"   },
+  { src: "/cap-nike.png",      alt: "Nike cap",              cls: "hv-wrap--tr", delay: "1.4s" },
+  { src: "/jacket-adidas.png", alt: "Adidas jacket",         cls: "hv-wrap--bl", delay: "2.7s" },
+  { src: "/shoe-nike.png",     alt: "Nike Dunk Low",         cls: "hv-wrap--br", delay: "0.8s" },
 ];
 
 export default function Hero() {
@@ -27,11 +27,7 @@ export default function Hero() {
       <header className="nav">
         <div className="inner nav__row">
           <a href="/" className="nav__logo">
-            <div className="nav__logo-mark">
-              <svg width="13" height="17" viewBox="0 0 13 17" fill="none">
-                <path d="M6.5 0L2 8.5H5.5L4 17 11 8.5H7.5L10 0H6.5Z" fill="#c6ff2c"/>
-              </svg>
-            </div>
+            <img src="/logo.png" alt="Streetwear Finder" className="nav__logo-img" />
             <div className="nav__logo-text">
               <span>STREETWEAR</span>
               <span>FINDER</span>
@@ -100,8 +96,10 @@ export default function Hero() {
         {/* RIGHT */}
         <div className="hero__right">
           <div className="hero__visual">
-            {items.map(({ src, alt, cls }) => (
-              <img key={cls} src={src} alt={alt} className={`hv-item ${cls}`} />
+            {items.map(({ src, alt, cls, delay }) => (
+              <div key={cls} className={`hv-wrap ${cls}`} style={{ animationDelay: delay }}>
+                <img src={src} alt={alt} className="hv-wrap__img" />
+              </div>
             ))}
             <div className="hv-phone-glow" />
             <img src="/phone-app.png" alt="Streetwear Finder app" className="hv-phone" />

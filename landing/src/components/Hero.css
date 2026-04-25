@@ -52,15 +52,15 @@
 .nav__logo {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-shrink: 0;
 }
-.nav__logo-mark {
-  width: 38px; height: 38px;
-  display: flex; align-items: center; justify-content: center;
-  background: var(--surface);
-  border: 1px solid rgba(198,255,44,.22);
+.nav__logo-img {
+  width: 38px;
+  height: 38px;
   border-radius: 10px;
+  display: block;
+  object-fit: cover;
 }
 .nav__logo-text {
   display: flex;
@@ -203,59 +203,71 @@
 /* ─── RIGHT / VISUAL ──────────────────────────────── */
 .hero__right {
   position: relative;
-  height: 640px;
+  height: 680px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-/* Контейнер — задаёт область для floating items */
 .hero__visual {
   position: relative;
-  width: 580px;
-  height: 580px;
+  width: 660px;
+  height: 620px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-/* Телефон — центрируется внутри контейнера */
+/* Телефон */
 .hv-phone {
-  width: 280px;
+  width: 320px;
   height: auto;
   display: block;
   position: relative;
   z-index: 2;
-  filter: drop-shadow(0 24px 48px rgba(0,0,0,.7));
+  filter: drop-shadow(0 32px 64px rgba(0,0,0,.75));
 }
 
 .hv-phone-glow {
   position: absolute;
-  bottom: 40px;
+  bottom: 50px;
   left: 50%;
   transform: translateX(-50%);
-  width: 200px;
-  height: 80px;
+  width: 240px;
+  height: 90px;
   background: var(--accent);
-  filter: blur(70px);
-  opacity: .13;
+  filter: blur(72px);
+  opacity: .12;
   z-index: 1;
   pointer-events: none;
 }
 
-/* ─── Floating product images ──────────────────────── */
-.hv-item {
+/* ─── Floating product cards (тёмная подложка + изображение) ── */
+.hv-wrap {
   position: absolute;
   z-index: 4;
-  width: 185px;
-  height: auto;
+  padding: 10px;
+  background: rgba(8, 11, 18, 0.78);
+  border-radius: 20px;
+  border: 1px solid rgba(255,255,255,.07);
+  box-shadow:
+    0 16px 48px rgba(0,0,0,.6),
+    0 0 32px rgba(198,255,44,.07);
   animation: hv-float 5s ease-in-out infinite;
 }
 
-.hv-item--tl { top: 10px;    left:  10px;  transform: rotate(-7deg); animation-delay: 0s;   }
-.hv-item--tr { top: 10px;    right: 10px;  transform: rotate(7deg);  animation-delay: 1.4s; }
-.hv-item--bl { bottom: 10px; left:  10px;  transform: rotate(5deg);  animation-delay: 2.7s; }
-.hv-item--br { bottom: 10px; right: 10px;  transform: rotate(-6deg); animation-delay: 0.8s; }
+.hv-wrap__img {
+  width: 155px;
+  height: auto;
+  display: block;
+  border-radius: 12px;
+}
+
+/* Позиции — дальше от центра чем раньше */
+.hv-wrap--tl { top:  20px;   left:  0;     transform: rotate(-8deg);  }
+.hv-wrap--tr { top:  20px;   right: 0;     transform: rotate(8deg);   }
+.hv-wrap--bl { bottom: 20px; left:  0;     transform: rotate(5deg);   }
+.hv-wrap--br { bottom: 20px; right: 0;     transform: rotate(-7deg);  }
 
 @keyframes hv-float {
   0%, 100% { translate: 0 0; }
@@ -264,10 +276,10 @@
 
 /* ─── RESPONSIVE ──────────────────────────────────── */
 @media (max-width: 1100px) {
-  .hero__visual { width: 500px; height: 500px; }
-  .hv-phone     { width: 240px; }
-  .hv-item      { width: 160px; }
-  .hero__right  { height: 560px; }
+  .hero__visual  { width: 560px; height: 540px; }
+  .hv-phone      { width: 270px; }
+  .hv-wrap__img  { width: 130px; }
+  .hero__right   { height: 600px; }
 }
 
 @media (max-width: 880px) {
@@ -280,24 +292,22 @@
     padding-bottom: 56px;
     gap: 0;
   }
-  .hero__right {
-    order: -1;
-    height: 420px;
-  }
-  .hero__visual { width: 380px; height: 380px; }
-  .hv-phone     { width: 190px; }
-  .hv-item      { width: 120px; }
+  .hero__right   { order: -1; height: 460px; }
+  .hero__visual  { width: 420px; height: 420px; }
+  .hv-phone      { width: 210px; }
+  .hv-wrap       { padding: 8px; border-radius: 16px; }
+  .hv-wrap__img  { width: 105px; border-radius: 10px; }
 
   .hero__btns { flex-direction: column; }
   .hero__btn-main, .hero__btn-sec { width: 100%; justify-content: center; }
 }
 
 @media (max-width: 480px) {
-  .hero__right  { height: 340px; }
-  .hero__visual { width: 300px; height: 300px; }
-  .hv-phone     { width: 150px; }
-  .hv-item      { width: 90px; }
-  .hv-item--bl, .hv-item--br { display: none; }
-  .hero__stats  { gap: 14px; }
+  .hero__right   { height: 360px; }
+  .hero__visual  { width: 320px; height: 320px; }
+  .hv-phone      { width: 160px; }
+  .hv-wrap__img  { width: 78px; }
+  .hv-wrap--bl, .hv-wrap--br { display: none; }
+  .hero__stats   { gap: 14px; }
   .hero__stat-val { font-size: 22px; }
 }
