@@ -108,12 +108,18 @@
   position: relative;
   z-index: 2;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 40px;
+  grid-template-columns: 55% 45%;
+  gap: 0;
   align-items: center;
   padding-top: 28px;
   padding-bottom: 80px;
   min-height: calc(100vh - 84px);
+}
+
+/* Предотвращаем сжатие текста */
+.hero__left {
+  min-width: 0;
+  padding-right: 32px;
 }
 
 /* ─── LEFT ────────────────────────────────────────── */
@@ -257,12 +263,13 @@
 /* ── Карточки товаров ── */
 .hv-wrap {
   padding: 10px;
-  background: #080c13;
+  background: #091408;
   border-radius: 18px;
-  border: 1.5px solid rgba(198,255,44,.52);
+  border: 1.5px solid rgba(198,255,44,.65);
   box-shadow:
-    0 16px 48px rgba(0,0,0,.75),
-    0 0 28px rgba(198,255,44,.15);
+    0 0 30px rgba(198,255,44,.45),
+    0 0 70px rgba(198,255,44,.20),
+    0 20px 50px rgba(0,0,0,.8);
   animation: hv-float 5s ease-in-out infinite;
   flex-shrink: 0;
 }
