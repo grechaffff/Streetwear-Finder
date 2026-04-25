@@ -129,7 +129,7 @@
 /* ═══ RIGHT ═══ */
 .hero__right {
   position: relative;
-  height: 720px;
+  height: 780px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -142,7 +142,7 @@
   flex-shrink: 0;
 }
 .hero__phone-img {
-  width: 300px;
+  width: 380px;
   height: auto;
   display: block;
   filter: drop-shadow(0 32px 64px rgba(0,0,0,.7));
@@ -185,16 +185,16 @@
 
 /* ═══ RESPONSIVE ═══ */
 @media (max-width: 1080px) {
-  .hero__right { height: 580px; }
-  .hero__phone-img { width: 220px; }
+  .hero__right { height: 640px; }
+  .hero__phone-img { width: 300px; }
   .fcard { width: 180px; }
 }
 
 @media (max-width: 860px) {
   .hero__nav, .hero__nav-inner > .btn-green { display: none; }
   .hero__content { grid-template-columns: 1fr; min-height: auto; padding-top: 16px; }
-  .hero__right { order: -1; height: 480px; }
-  .hero__phone-img { width: 190px; }
+  .hero__right { order: -1; height: 520px; }
+  .hero__phone-img { width: 230px; }
   .fcard { width: 155px; }
   .card--tl { left: 0; }
   .card--tr { right: 0; }
