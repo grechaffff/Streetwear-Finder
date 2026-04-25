@@ -1194,12 +1194,14 @@ button {
   position: relative;
   cursor: grab;
   user-select: none;
+  touch-action: none; /* браузер не перехватывает scroll/zoom жесты */
 }
 .crop-area:active { cursor: grabbing; }
 
 .crop-zoom-wrapper {
   flex-shrink: 0;
   pointer-events: none; /* image itself doesn't capture pointer — area does */
+  will-change: transform; /* GPU-слой для плавных transform на мобиле */
 }
 
 /* ── Dark shade outside frame ── */

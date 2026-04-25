@@ -62,8 +62,9 @@ async function getCroppedBlob(
 }
 
 export function CropScreen({ imageUrl, onDone, onSkip, onBack }: CropScreenProps) {
-  const imgRef  = useRef<HTMLImageElement>(null);
-  const areaRef = useRef<HTMLDivElement>(null);
+  const imgRef     = useRef<HTMLImageElement>(null);
+  const areaRef    = useRef<HTMLDivElement>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
 
   const [zoom, setZoom]         = useState(1);
   const [pan,  setPan]          = useState({ x: 0, y: 0 });
@@ -151,7 +152,10 @@ export function CropScreen({ imageUrl, onDone, onSkip, onBack }: CropScreenProps
         sr.current.zoom, sr.current.baseW, sr.current.baseH,
       );
       sr.current.panX = c.x; sr.current.panY = c.y;
-      setPan(c);
+      // Прямой DOM-апдейт без React re-render — плавно на мобиле
+      if (wrapperRef.current) {
+        wrapperRef.current.style.transform = `translate(${c.x}px, ${c.y}px)`;
+      }
       return;
     }
 
@@ -178,7 +182,13 @@ export function CropScreen({ imageUrl, onDone, onSkip, onBack }: CropScreenProps
     applyFrame({ x: nx, y: ny, w: nw, h: nh });
   };
 
-  const onPointerUp = () => { dragMode.current = null; };
+  const onPointerUp = () => {
+    // Синхронизируем React state один раз после drag (не на каждый move)
+    if (dragMode.current === 'pan') {
+      setPan({ x: sr.current.panX, y: sr.current.panY });
+    }
+    dragMode.current = null;
+  };
 
   const handleDone = async () => {
     const img = imgRef.current;
@@ -223,6 +233,7 @@ export function CropScreen({ imageUrl, onDone, onSkip, onBack }: CropScreenProps
       >
         {/* Image — flex-centered + pan translate */}
         <div
+          ref={wrapperRef}
           className="crop-zoom-wrapper"
           style={{ transform: `translate(${pan.x}px, ${pan.y}px)` }}
         >
