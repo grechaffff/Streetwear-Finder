@@ -244,8 +244,6 @@
   width: 200px;
   height: auto;
   animation: hv-float 5s ease-in-out infinite;
-  /* screen blend — делает белые/светлые пиксели прозрачными на тёмном фоне */
-  mix-blend-mode: screen;
 }
 
 .hv-item--tl { top: 24px;    left:  -10px; transform: rotate(-7deg);  animation-delay: 0s;   }
