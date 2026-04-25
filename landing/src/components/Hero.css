@@ -83,12 +83,11 @@
 .hero__content {
   position: relative; z-index: 2;
   width: 100%;
-  padding: 0 0 0 max(40px, calc(50vw - 580px));
+  padding: 16px max(24px, calc(50vw - 620px)) 0 max(40px, calc(50vw - 580px));
   display: grid;
-  grid-template-columns: 540px 1fr;
+  grid-template-columns: minmax(0, 540px) 1fr;
   gap: 32px;
   align-items: flex-start;
-  padding-top: 16px;
 }
 
 /* ═══ LEFT ═══ */
@@ -162,13 +161,10 @@
 .fcard {
   position: absolute;
   z-index: 3;
-  border-radius: 22px;
-  overflow: hidden;
   width: 210px;
-  padding: 10px;
-  background: #080c13;
-  border: 1px solid rgba(198,255,44,.22);
-  box-shadow: 0 0 24px rgba(198,255,44,.10), 0 8px 40px rgba(0,0,0,.7);
+  background: transparent;
+  border: none;
+  box-shadow: none;
   animation: cardFloat 4s ease-in-out infinite;
 }
 
@@ -191,7 +187,7 @@
 
 /* ═══ RESPONSIVE ═══ */
 @media (max-width: 1200px) {
-  .hero__content { grid-template-columns: 460px 1fr; padding-left: 32px; }
+  .hero__content { padding-left: 32px; padding-right: 24px; }
   .hero__nav-inner { padding-left: 32px; }
   .hero__phone-img { width: 800px; height: 530px; }
   .hero__right { height: 640px; }
