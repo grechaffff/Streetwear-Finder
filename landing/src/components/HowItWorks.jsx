@@ -1,7 +1,7 @@
 import React from "react";
 import "./HowItWorks.css";
 
-const TG_URL = "https://t.me/streetwearfinder_bot/app";
+const TG_URL = "https://t.me/streetwearfinder_bot";
 
 const steps = [
   {
