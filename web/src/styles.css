@@ -1192,27 +1192,86 @@ button {
   align-items: center;
   justify-content: center;
   position: relative;
+  cursor: grab;
+  user-select: none;
 }
+.crop-area:active { cursor: grabbing; }
 
 .crop-zoom-wrapper {
   flex-shrink: 0;
+  pointer-events: none; /* image itself doesn't capture pointer — area does */
 }
 
-/* react-image-crop overrides */
-.ReactCrop__crop-selection {
-  border: 2px solid #b7ff3c !important;
-  box-shadow: 0 0 0 9999px rgba(0,0,0,0.55) !important;
+/* ── Dark shade outside frame ── */
+.crop-shade {
+  position: absolute;
+  left: 0; right: 0;
+  background: rgba(0,0,0,0.55);
+  pointer-events: none;
 }
-.ReactCrop__drag-handle::after {
-  background-color: #b7ff3c !important;
-  border: 1px solid #b7ff3c !important;
-  width: 12px !important;
-  height: 12px !important;
+.crop-shade--top    { top: 0; }
+.crop-shade--bottom { bottom: 0; top: auto; height: auto; }
+.crop-shade--left   { right: auto; }
+.crop-shade--right  { left: auto; right: 0; width: auto; }
+
+/* ── Frame border ── */
+.crop-frame {
+  position: absolute;
+  border: 2px solid #b7ff3c;
+  box-sizing: border-box;
+  pointer-events: none; /* let handles through explicitly */
 }
-.ReactCrop__rule-of-thirds-vt,
-.ReactCrop__rule-of-thirds-hz {
-  border-color: rgba(183,255,60,.25) !important;
+
+/* ── Rule-of-thirds grid lines ── */
+.crop-grid-v,
+.crop-grid-h {
+  position: absolute;
+  background: rgba(183,255,60,.30);
+  pointer-events: none;
 }
+.crop-grid-v { top: 0; bottom: 0; width: 1px; transform: translateX(-50%); }
+.crop-grid-h { left: 0; right: 0; height: 1px; transform: translateY(-50%); }
+
+/* ── Corner handles ── */
+.crop-handle {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  pointer-events: auto;
+  touch-action: none;
+}
+.crop-handle::before,
+.crop-handle::after {
+  content: '';
+  position: absolute;
+  background: #b7ff3c;
+}
+/* L-shape: horizontal bar */
+.crop-handle--tl::before,
+.crop-handle--tr::before,
+.crop-handle--bl::before,
+.crop-handle--br::before { width: 100%; height: 3px; top: 0; left: 0; }
+/* L-shape: vertical bar */
+.crop-handle--tl::after,
+.crop-handle--tr::after,
+.crop-handle--bl::after,
+.crop-handle--br::after  { width: 3px; height: 100%; top: 0; left: 0; }
+
+.crop-handle--tl { top: -2px;  left: -2px;  cursor: nw-resize; }
+.crop-handle--tr { top: -2px;  right: -2px; cursor: ne-resize; transform: scaleX(-1); }
+.crop-handle--bl { bottom: -2px; left: -2px;  cursor: sw-resize; transform: scaleY(-1); }
+.crop-handle--br { bottom: -2px; right: -2px; cursor: se-resize; transform: scale(-1); }
+
+/* ── Edge handles (invisible drag zones) ── */
+.crop-edge {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+}
+.crop-edge--top    { top: -6px;  left: 22px; right: 22px; height: 12px; cursor: n-resize; }
+.crop-edge--bottom { bottom: -6px; left: 22px; right: 22px; height: 12px; cursor: s-resize; }
+.crop-edge--left   { left: -6px;  top: 22px; bottom: 22px; width: 12px; cursor: w-resize; }
+.crop-edge--right  { right: -6px; top: 22px; bottom: 22px; width: 12px; cursor: e-resize; }
 
 .crop-zoom-row {
   display: flex;

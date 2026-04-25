@@ -1,6 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
-import ReactCrop, { type Crop, type PixelCrop, centerCrop, makeAspectCrop } from 'react-image-crop';
-import 'react-image-crop/dist/ReactCrop.css';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface CropScreenProps {
   imageUrl: string;
@@ -9,134 +7,199 @@ interface CropScreenProps {
   onBack: () => void;
 }
 
-async function getCroppedBlob(img: HTMLImageElement, cropPx: PixelCrop): Promise<Blob> {
-  const scaleX = img.naturalWidth / img.width;
-  const scaleY = img.naturalHeight / img.height;
+type DragMode = 'pan' | 'tl' | 'tr' | 'bl' | 'br' | 'top' | 'bottom' | 'left' | 'right';
+
+interface FrameRect { x: number; y: number; w: number; h: number }
+
+function makeInitFrame(aw: number, ah: number): FrameRect {
+  const pad = 24;
+  const fw = aw - pad * 2;
+  const fh = Math.min(fw, ah - pad * 2);
+  return { x: pad, y: (ah - fh) / 2, w: fw, h: fh };
+}
+
+async function getCroppedBlob(
+  img: HTMLImageElement,
+  frame: FrameRect,
+  areaW: number, areaH: number,
+  panX: number, panY: number,
+  zoom: number,
+  baseW: number, baseH: number,
+): Promise<Blob> {
+  const scaleX = img.naturalWidth  / baseW;
+  const scaleY = img.naturalHeight / baseH;
+
+  // where image top-left is in crop-area coords (image is flex-centered + pan)
+  const imgLeft = (areaW - baseW * zoom) / 2 + panX;
+  const imgTop  = (areaH - baseH * zoom) / 2 + panY;
+
+  // frame in unzoomed image pixel coords
+  const cx = (frame.x - imgLeft) / zoom;
+  const cy = (frame.y - imgTop)  / zoom;
+  const cw = frame.w / zoom;
+  const ch = frame.h / zoom;
+
+  // clamp to image bounds
+  const x1 = Math.max(0, cx);
+  const y1 = Math.max(0, cy);
+  const x2 = Math.min(baseW, cx + cw);
+  const y2 = Math.min(baseH, cy + ch);
 
   const canvas = document.createElement('canvas');
-  canvas.width  = Math.round(cropPx.width  * scaleX);
-  canvas.height = Math.round(cropPx.height * scaleY);
+  canvas.width  = Math.round((x2 - x1) * scaleX);
+  canvas.height = Math.round((y2 - y1) * scaleY);
+  if (canvas.width < 1 || canvas.height < 1) throw new Error('crop is empty');
 
   const ctx = canvas.getContext('2d')!;
-  ctx.drawImage(
-    img,
-    cropPx.x * scaleX, cropPx.y * scaleY,
-    cropPx.width * scaleX, cropPx.height * scaleY,
+  ctx.drawImage(img,
+    x1 * scaleX, y1 * scaleY, (x2 - x1) * scaleX, (y2 - y1) * scaleY,
     0, 0, canvas.width, canvas.height,
   );
 
   return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => { if (blob) resolve(blob); else reject(new Error('toBlob failed')); },
-      'image/jpeg', 0.92,
-    );
+    canvas.toBlob(b => b ? resolve(b) : reject(new Error('toBlob failed')), 'image/jpeg', 0.92);
   });
 }
 
-function initCrop(w: number, h: number): Crop {
-  return centerCrop(makeAspectCrop({ unit: '%', width: 80 }, w / h, w, h), w, h);
-}
-
 export function CropScreen({ imageUrl, onDone, onSkip, onBack }: CropScreenProps) {
-  const imgRef       = useRef<HTMLImageElement>(null);
-  const areaRef      = useRef<HTMLDivElement>(null);
-  const [crop, setCrop]         = useState<Crop>();
-  const [done, setDone]         = useState<PixelCrop>();
+  const imgRef  = useRef<HTMLImageElement>(null);
+  const areaRef = useRef<HTMLDivElement>(null);
+
   const [zoom, setZoom]         = useState(1);
   const [pan,  setPan]          = useState({ x: 0, y: 0 });
   const [baseSize, setBaseSize] = useState({ w: 0, h: 0 });
+  const [frame, setFrame]       = useState<FrameRect>({ x: 0, y: 0, w: 0, h: 0 });
   const [loading, setLoading]   = useState(false);
 
-  const dragging  = useRef(false);
-  const panOrigin = useRef({ mx: 0, my: 0, px: 0, py: 0 });
-  // актуальные zoom/baseSize/pan без closure-lag для clamp внутри handlers
-  const stateRef  = useRef({ zoom: 1, baseW: 0, baseH: 0, panX: 0, panY: 0 });
+  // refs to avoid stale closures in pointer handlers
+  const sr = useRef({ zoom: 1, baseW: 0, baseH: 0, panX: 0, panY: 0 });
+  const fr = useRef<FrameRect>({ x: 0, y: 0, w: 0, h: 0 });
 
-  const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
+  const dragMode  = useRef<DragMode | null>(null);
+  const dragStart = useRef({ mx: 0, my: 0, panX: 0, panY: 0, fx: 0, fy: 0, fw: 0, fh: 0 });
 
-  const clampPan = (px: number, py: number, z: number, bw: number, bh: number) => {
-    const area = areaRef.current;
-    if (!area || !bw) return { x: px, y: py };
-    const maxX = Math.max(0, (bw * z - area.clientWidth)  / 2);
-    const maxY = Math.max(0, (bh * z - area.clientHeight) / 2);
-    return { x: clamp(px, -maxX, maxX), y: clamp(py, -maxY, maxY) };
-  };
+  const cl = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+  const clampPan = useCallback((px: number, py: number, z: number, bw: number, bh: number) => {
+    const el = areaRef.current;
+    if (!el || !bw) return { x: px, y: py };
+    const mx = Math.max(0, (bw * z - el.clientWidth)  / 2);
+    const my = Math.max(0, (bh * z - el.clientHeight) / 2);
+    return { x: cl(px, -mx, mx), y: cl(py, -my, my) };
+  }, []);
+
+  const applyFrame = (f: FrameRect) => { fr.current = f; setFrame(f); };
+
+  const initFrame = useCallback(() => {
+    const el = areaRef.current;
+    if (!el) return;
+    const f = makeInitFrame(el.clientWidth, el.clientHeight);
+    applyFrame(f);
+  }, []);
+
+  useEffect(() => {
+    const el = areaRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(initFrame);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [initFrame]);
 
   const onImageLoad = useCallback((e: React.SyntheticEvent<HTMLImageElement>) => {
     const { width, height } = e.currentTarget;
-    stateRef.current.baseW = width;
-    stateRef.current.baseH = height;
+    sr.current.baseW = width;
+    sr.current.baseH = height;
     setBaseSize({ w: width, h: height });
-    setCrop(initCrop(width, height));
-  }, []);
+    initFrame();
+  }, [initFrame]);
 
   const changeZoom = (z: number) => {
-    const { baseW, baseH } = stateRef.current;
     if (z === 1) {
-      stateRef.current.zoom = 1;
-      stateRef.current.panX = 0;
-      stateRef.current.panY = 0;
-      setZoom(1);
-      setPan({ x: 0, y: 0 });
+      sr.current = { ...sr.current, zoom: 1, panX: 0, panY: 0 };
+      setZoom(1); setPan({ x: 0, y: 0 });
       return;
     }
-    const dz = z - stateRef.current.zoom;
-    const raw = {
-      x: stateRef.current.panX - (dz * baseW) / 2,
-      y: stateRef.current.panY - (dz * baseH) / 2,
-    };
-    const clamped = clampPan(raw.x, raw.y, z, baseW, baseH);
-    stateRef.current.zoom = z;
-    stateRef.current.panX = clamped.x;
-    stateRef.current.panY = clamped.y;
-    setZoom(z);
-    setPan(clamped);
+    const dz = z - sr.current.zoom;
+    const raw = { x: sr.current.panX - (dz * sr.current.baseW) / 2, y: sr.current.panY - (dz * sr.current.baseH) / 2 };
+    const c = clampPan(raw.x, raw.y, z, sr.current.baseW, sr.current.baseH);
+    sr.current = { ...sr.current, zoom: z, panX: c.x, panY: c.y };
+    setZoom(z); setPan(c);
   };
 
-  // Пан только по фону, не по рамке/ручкам кропа
-  const onPanDown = (e: React.PointerEvent) => {
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const t = e.target as Element;
-    if (
-      t.closest('.ReactCrop__crop-selection') ||
-      t.closest('.ReactCrop__drag-handle') ||
-      t.closest('.ReactCrop__drag-bar')
-    ) return;
-
-    dragging.current = true;
-    panOrigin.current = {
+    const h = t.closest('[data-handle]');
+    dragMode.current = h ? (h.getAttribute('data-handle') as DragMode) : 'pan';
+    dragStart.current = {
       mx: e.clientX, my: e.clientY,
-      px: stateRef.current.panX, py: stateRef.current.panY,
+      panX: sr.current.panX, panY: sr.current.panY,
+      fx: fr.current.x, fy: fr.current.y, fw: fr.current.w, fh: fr.current.h,
     };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
 
-  const onPanMove = (e: React.PointerEvent) => {
-    if (!dragging.current) return;
-    const { zoom: z, baseW, baseH } = stateRef.current;
-    const raw = {
-      x: panOrigin.current.px + (e.clientX - panOrigin.current.mx),
-      y: panOrigin.current.py + (e.clientY - panOrigin.current.my),
-    };
-    const clamped = clampPan(raw.x, raw.y, z, baseW, baseH);
-    stateRef.current.panX = clamped.x;
-    stateRef.current.panY = clamped.y;
-    setPan(clamped);
+  const onPointerMove = (e: React.PointerEvent) => {
+    const mode = dragMode.current;
+    if (!mode) return;
+    const dx = e.clientX - dragStart.current.mx;
+    const dy = e.clientY - dragStart.current.my;
+
+    if (mode === 'pan') {
+      const c = clampPan(
+        dragStart.current.panX + dx,
+        dragStart.current.panY + dy,
+        sr.current.zoom, sr.current.baseW, sr.current.baseH,
+      );
+      sr.current.panX = c.x; sr.current.panY = c.y;
+      setPan(c);
+      return;
+    }
+
+    const MIN = 60;
+    const el = areaRef.current;
+    const aw = el?.clientWidth  ?? 0;
+    const ah = el?.clientHeight ?? 0;
+    const { fx, fy, fw, fh } = dragStart.current;
+    let nx = fx, ny = fy, nw = fw, nh = fh;
+
+    if (mode === 'tl')    { nx = fx + dx; ny = fy + dy; nw = fw - dx; nh = fh - dy; }
+    if (mode === 'tr')    { ny = fy + dy; nw = fw + dx; nh = fh - dy; }
+    if (mode === 'bl')    { nx = fx + dx; nw = fw - dx; nh = fh + dy; }
+    if (mode === 'br')    { nw = fw + dx; nh = fh + dy; }
+    if (mode === 'top')   { ny = fy + dy; nh = fh - dy; }
+    if (mode === 'bottom'){ nh = fh + dy; }
+    if (mode === 'left')  { nx = fx + dx; nw = fw - dx; }
+    if (mode === 'right') { nw = fw + dx; }
+
+    nw = cl(nw, MIN, aw - nx);
+    nh = cl(nh, MIN, ah - ny);
+    nx = cl(nx, 0, aw - MIN);
+    ny = cl(ny, 0, ah - MIN);
+    applyFrame({ x: nx, y: ny, w: nw, h: nh });
   };
 
-  const onPanUp = () => { dragging.current = false; };
+  const onPointerUp = () => { dragMode.current = null; };
 
   const handleDone = async () => {
-    if (!imgRef.current || !done) return;
+    const img = imgRef.current;
+    const el  = areaRef.current;
+    if (!img || !el) return;
     setLoading(true);
     try {
-      const blob = await getCroppedBlob(imgRef.current, done);
+      const blob = await getCroppedBlob(
+        img, fr.current,
+        el.clientWidth, el.clientHeight,
+        sr.current.panX, sr.current.panY,
+        sr.current.zoom, sr.current.baseW, sr.current.baseH,
+      );
       onDone(new File([blob], 'cropped.jpg', { type: 'image/jpeg' }));
-    } finally {
+    } catch {
       setLoading(false);
     }
   };
 
   const hasBase = baseSize.w > 0;
+  const { x: fx, y: fy, w: fw, h: fh } = frame;
 
   return (
     <div className="crop-screen">
@@ -147,40 +210,66 @@ export function CropScreen({ imageUrl, onDone, onSkip, onBack }: CropScreenProps
       </div>
 
       <div className="crop-hint">
-        Тяни за углы и края рамки · двигай фото пальцем · приближай слайдером
+        Тяни за углы рамки · двигай фото · приближай слайдером
       </div>
 
       <div
         ref={areaRef}
         className="crop-area"
-        onPointerDown={onPanDown}
-        onPointerMove={onPanMove}
-        onPointerUp={onPanUp}
-        onPointerCancel={onPanUp}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
       >
-        {/* Только translate для пана — scale не используем, чтобы img.width оставался корректным */}
+        {/* Image — flex-centered + pan translate */}
         <div
           className="crop-zoom-wrapper"
           style={{ transform: `translate(${pan.x}px, ${pan.y}px)` }}
         >
-          <ReactCrop
-            crop={crop}
-            onChange={setCrop}
-            onComplete={setDone}
-            ruleOfThirds
-          >
-            <img
-              ref={imgRef}
-              src={imageUrl}
-              alt="crop"
-              onLoad={onImageLoad}
-              style={hasBase
-                ? { display: 'block', width: `${baseSize.w * zoom}px`, height: 'auto', maxWidth: 'none', maxHeight: 'none' }
-                : { display: 'block', maxHeight: '55vh', maxWidth: '100%' }
-              }
-            />
-          </ReactCrop>
+          <img
+            ref={imgRef}
+            src={imageUrl}
+            alt="crop"
+            onLoad={onImageLoad}
+            draggable={false}
+            style={hasBase
+              ? { display: 'block', width: `${baseSize.w * zoom}px`, height: 'auto', maxWidth: 'none', maxHeight: 'none', userSelect: 'none' }
+              : { display: 'block', maxHeight: '55vh', maxWidth: '100%', userSelect: 'none' }
+            }
+          />
         </div>
+
+        {/* Fixed frame overlay */}
+        {fw > 0 && (
+          <>
+            {/* Dark areas outside frame using 4 absolute rects */}
+            <div className="crop-shade crop-shade--top"    style={{ height: fy }} />
+            <div className="crop-shade crop-shade--bottom" style={{ top: fy + fh }} />
+            <div className="crop-shade crop-shade--left"   style={{ top: fy, height: fh, width: fx }} />
+            <div className="crop-shade crop-shade--right"  style={{ top: fy, height: fh, left: fx + fw }} />
+
+            {/* Frame border + grid */}
+            <div className="crop-frame" style={{ left: fx, top: fy, width: fw, height: fh }}>
+              {/* Rule-of-thirds grid */}
+              <div className="crop-grid-v" style={{ left: '33.33%' }} />
+              <div className="crop-grid-v" style={{ left: '66.66%' }} />
+              <div className="crop-grid-h" style={{ top: '33.33%' }} />
+              <div className="crop-grid-h" style={{ top: '66.66%' }} />
+
+              {/* Corner handles */}
+              <div data-handle="tl" className="crop-handle crop-handle--tl" />
+              <div data-handle="tr" className="crop-handle crop-handle--tr" />
+              <div data-handle="bl" className="crop-handle crop-handle--bl" />
+              <div data-handle="br" className="crop-handle crop-handle--br" />
+
+              {/* Edge handles (invisible, for dragging edges) */}
+              <div data-handle="top"    className="crop-edge crop-edge--top" />
+              <div data-handle="bottom" className="crop-edge crop-edge--bottom" />
+              <div data-handle="left"   className="crop-edge crop-edge--left" />
+              <div data-handle="right"  className="crop-edge crop-edge--right" />
+            </div>
+          </>
+        )}
       </div>
 
       <div className="crop-zoom-row">
@@ -200,7 +289,7 @@ export function CropScreen({ imageUrl, onDone, onSkip, onBack }: CropScreenProps
           className="primary-button"
           type="button"
           onClick={handleDone}
-          disabled={loading || !done}
+          disabled={loading}
         >
           {loading ? <span className="btn-spinner" /> : 'Готово — распознать'}
         </button>
