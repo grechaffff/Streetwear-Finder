@@ -9,13 +9,6 @@ const TgIcon = () => (
   </svg>
 );
 
-const items = [
-  { src: "/hoodie-tnf.png",    alt: "The North Face hoodie", cls: "hv-wrap--tl", delay: "0s"   },
-  { src: "/cap-nike.png",      alt: "Nike cap",              cls: "hv-wrap--tr", delay: "1.4s" },
-  { src: "/jacket-adidas.png", alt: "Adidas jacket",         cls: "hv-wrap--bl", delay: "2.7s" },
-  { src: "/shoe-nike.png",     alt: "Nike Dunk Low",         cls: "hv-wrap--br", delay: "0.8s" },
-];
-
 export default function Hero() {
   return (
     <section className="hero">
@@ -33,13 +26,11 @@ export default function Hero() {
               <span>FINDER</span>
             </div>
           </a>
-
           <nav className="nav__links">
             <a href="#how">Как работает</a>
             <a href="#features">Возможности</a>
             <a href="#faq">FAQ</a>
           </nav>
-
           <a href={TG_URL} className="nav__cta" target="_blank" rel="noreferrer">
             <TgIcon /> Открыть в Telegram
           </a>
@@ -49,7 +40,7 @@ export default function Hero() {
       {/* ── CONTENT ── */}
       <div className="inner hero__content">
 
-        {/* LEFT */}
+        {/* LEFT TEXT */}
         <div className="hero__left">
           <div className="hero__badge">
             <span className="hero__badge-dot" />
@@ -93,16 +84,32 @@ export default function Hero() {
           </div>
         </div>
 
-        {/* RIGHT */}
+        {/* RIGHT VISUAL */}
         <div className="hero__right">
-          <div className="hero__visual">
-            {items.map(({ src, alt, cls, delay }) => (
-              <div key={cls} className={`hv-wrap ${cls}`} style={{ animationDelay: delay }}>
-                <img src={src} alt={alt} className="hv-wrap__img" />
-              </div>
-            ))}
+          {/* Левая колонка карточек */}
+          <div className="hv-col hv-col--left">
+            <div className="hv-wrap" style={{ animationDelay: "0s", transform: "rotate(-7deg)" }}>
+              <img src="/hoodie-tnf.png" alt="The North Face hoodie" className="hv-wrap__img" />
+            </div>
+            <div className="hv-wrap" style={{ animationDelay: "2.2s", transform: "rotate(5deg)" }}>
+              <img src="/jacket-adidas.png" alt="Adidas jacket" className="hv-wrap__img" />
+            </div>
+          </div>
+
+          {/* Телефон по центру */}
+          <div className="hv-phone-wrap">
             <div className="hv-phone-glow" />
             <img src="/phone-app.png" alt="Streetwear Finder app" className="hv-phone" />
+          </div>
+
+          {/* Правая колонка карточек */}
+          <div className="hv-col hv-col--right">
+            <div className="hv-wrap" style={{ animationDelay: "1.1s", transform: "rotate(7deg)" }}>
+              <img src="/cap-nike.png" alt="Nike cap" className="hv-wrap__img" />
+            </div>
+            <div className="hv-wrap" style={{ animationDelay: "1.8s", transform: "rotate(-6deg)" }}>
+              <img src="/shoe-nike.png" alt="Nike Dunk Low" className="hv-wrap__img" />
+            </div>
           </div>
         </div>
 
