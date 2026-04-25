@@ -9,6 +9,28 @@ const TgIcon = () => (
   </svg>
 );
 
+const results = [
+  { brand: "NIKE",          cat: "Кепка",   pct: 97, delay: "0s",    pos: "hv-card--tl" },
+  { brand: "SUPREME",       cat: "Худи",    pct: 94, delay: "1.4s",  pos: "hv-card--tr" },
+  { brand: "ADIDAS",        cat: "Куртка",  pct: 91, delay: "2.7s",  pos: "hv-card--bl" },
+  { brand: "THE NORTH FACE",cat: "Обувь",   pct: 96, delay: "0.8s",  pos: "hv-card--br" },
+];
+
+function BrandCard({ brand, cat, pct, delay, pos }) {
+  return (
+    <div className={`hv-card ${pos}`} style={{ animationDelay: delay }}>
+      <div className="hv-card__top">
+        <span className="hv-card__brand">{brand}</span>
+        <span className="hv-card__pct">{pct}%</span>
+      </div>
+      <span className="hv-card__cat">{cat}</span>
+      <div className="hv-card__bar">
+        <div className="hv-card__fill" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
 export default function Hero() {
   return (
     <section className="hero">
@@ -92,10 +114,9 @@ export default function Hero() {
         {/* RIGHT */}
         <div className="hero__right">
           <div className="hero__visual">
-            <img src="/cap-nike.png"      alt="Nike cap"              className="hv-item hv-item--tl" />
-            <img src="/hoodie-tnf.png"    alt="The North Face hoodie" className="hv-item hv-item--tr" />
-            <img src="/shoe-nike.png"     alt="Nike Dunk Low"         className="hv-item hv-item--bl" />
-            <img src="/jacket-adidas.png" alt="Adidas track jacket"   className="hv-item hv-item--br" />
+            {results.map((r) => (
+              <BrandCard key={r.brand} {...r} />
+            ))}
             <div className="hv-phone-glow" />
             <img src="/phone-app.png" alt="Streetwear Finder app" className="hv-phone" />
           </div>
