@@ -28,7 +28,9 @@ function FaqItem({ q, a }) {
         </div>
       </button>
       <div className={`faq-i__body${open ? " faq-i__body--open" : ""}`}>
-        <p className="faq-i__a">{a}</p>
+        <div className="faq-i__body-inner">
+          <p className="faq-i__a">{a}</p>
+        </div>
       </div>
     </div>
   );

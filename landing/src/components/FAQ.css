@@ -72,11 +72,13 @@
 }
 
 .faq-i__body {
-  max-height: 0;
-  overflow: hidden;
-  transition: max-height .32s ease;
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows .3s ease;
 }
-.faq-i__body--open { max-height: 240px; }
+.faq-i__body--open { grid-template-rows: 1fr; }
+
+.faq-i__body-inner { overflow: hidden; }
 
 .faq-i__a {
   padding: 0 0 20px;
