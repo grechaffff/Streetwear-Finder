@@ -57,18 +57,19 @@ export default function Hero() {
         <div className="hero__left">
           <div className="hero__badge">
             <span className="hero__badge-dot" />
-            POWERED BY AI
+            STREETWEAR FINDER
           </div>
 
           <h1 className="hero__h1">
-            Узнай бренд<br />
-            одежды<br />
-            <em className="hero__accent">по фото</em>
+            Сфоткай вещь —<br />
+            узнай бренд<br />
+            <em className="hero__accent">и где купить</em>
           </h1>
 
           <p className="hero__sub">
-            Загрузи снимок — AI определит бренд, категорию
-            и&nbsp;покажет, где купить за&nbsp;15&nbsp;секунд.
+            Загрузи фото одежды и получи бренд,
+            похожие модели и ссылки на покупку
+            на&nbsp;8+ маркетплейсах за&nbsp;15&nbsp;секунд.
           </p>
 
           <div className="hero__btns">
