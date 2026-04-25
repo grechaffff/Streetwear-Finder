@@ -129,7 +129,7 @@
 /* ═══ RIGHT ═══ */
 .hero__right {
   position: relative;
-  height: 780px;
+  height: 600px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -142,8 +142,9 @@
   flex-shrink: 0;
 }
 .hero__phone-img {
-  width: 380px;
-  height: auto;
+  width: 760px;
+  height: 500px;
+  object-fit: contain;
   display: block;
   filter: drop-shadow(0 32px 64px rgba(0,0,0,.7));
 }
