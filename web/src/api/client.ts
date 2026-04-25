@@ -95,7 +95,7 @@ export async function deleteHistoryItem(id: number): Promise<void> {
   await throwIfNotOk(res);
 }
 
-const MARKETPLACE_URLS: Record<string, (q: string) => string> = {
+export const MARKETPLACE_URLS: Record<string, (q: string) => string> = {
   'Grailed':  q => `https://www.grailed.com/search?query=${encodeURIComponent(q)}`,
   'StockX':   q => `https://stockx.com/search?s=${encodeURIComponent(q)}`,
   'GOAT':     q => `https://www.goat.com/search?query=${encodeURIComponent(q)}`,

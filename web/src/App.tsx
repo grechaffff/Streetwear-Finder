@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppShell } from './components/AppShell';
 import { Onboarding } from './components/Onboarding';
 import { UploadCard } from './components/UploadCard';
@@ -18,8 +18,9 @@ import {
   deleteHistoryItem,
   setToken,
   RateLimitError,
+  MARKETPLACE_URLS,
 } from './api/client';
-import type { ApiQuery, DetectionResult, Screen } from './types';
+import type { ApiQuery, DetectionResult, Screen, StoreLink } from './types';
 
 declare global {
   interface Window {
@@ -53,6 +54,7 @@ export default function App() {
   const [queriesUsed, setQueriesUsed] = useState(0);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [selectedQuery, setSelectedQuery] = useState<string>('');
 
   const shareResult = (brand: string, confidence: number) => {
     const text = `👕 Нашёл бренд ${brand} через Streetwear Finder!\nУверенность: ${confidence}%\n\nПопробуй сам 👇`;
@@ -71,11 +73,22 @@ export default function App() {
   };
 
   const copySearchQuery = (query: string) => {
+    setSelectedQuery(query);
     navigator.clipboard.writeText(query).then(() => {
       setCopied(true);
       showToast('Скопировано в буфер');
       setTimeout(() => setCopied(false), 2000);
     });
+  };
+
+  const storesWithQuery = (stores: StoreLink[]): StoreLink[] => {
+    const q = selectedQuery;
+    if (!q) return stores;
+    return stores.map((s) => ({
+      ...s,
+      url: (MARKETPLACE_URLS[s.name] ?? ((query: string) =>
+        `https://www.google.com/search?q=${encodeURIComponent(query + ' ' + s.name)}`))(q),
+    }));
   };
 
   // dev-only: переключатель сценария для превью без фото
@@ -120,7 +133,11 @@ export default function App() {
     return () => clearInterval(interval);
   }, [screen]);
 
-  const stepProgress = useMemo(() => (screen === 'analyze' ? 66 : 0), [screen]);
+  useEffect(() => {
+    setSelectedQuery(result?.searchQueries[0] ?? '');
+  }, [result]);
+
+  const stepProgress = screen === 'analyze' ? Math.min(90, Math.round(elapsedSec * 2.5)) : 0;
 
   const pickImage = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -391,7 +408,7 @@ export default function App() {
             </div>
           </div>
           <div className="stores-grid">
-            {activeResult.stores.map((store) => (
+            {storesWithQuery(activeResult.stores).map((store) => (
               <StoreCard key={store.id} store={store} />
             ))}
           </div>
@@ -411,7 +428,7 @@ export default function App() {
               <button
                 key={i}
                 type="button"
-                className="search-chip"
+                className={`search-chip${q === selectedQuery ? ' search-chip--active' : ''}`}
                 onClick={() => copySearchQuery(q)}
               >
                 <span className="search-chip-text">{q}</span>
@@ -500,7 +517,7 @@ export default function App() {
             </div>
           </div>
           <div className="stores-grid">
-            {activeResult.stores.map((store) => (
+            {storesWithQuery(activeResult.stores).map((store) => (
               <StoreCard key={store.id} store={store} />
             ))}
           </div>
@@ -520,7 +537,7 @@ export default function App() {
               <button
                 key={i}
                 type="button"
-                className="search-chip"
+                className={`search-chip${q === selectedQuery ? ' search-chip--active' : ''}`}
                 onClick={() => copySearchQuery(q)}
               >
                 <span className="search-chip-text">{q}</span>
@@ -557,8 +574,10 @@ export default function App() {
   const renderRateLimit = () => {
     const now = new Date();
     const resetTime = new Date();
-    resetTime.setHours(24, 0, 0, 0);
+    resetTime.setUTCHours(24, 0, 0, 0);
     const hoursLeft = Math.ceil((resetTime.getTime() - now.getTime()) / 3600000);
+    const minutesLeft = Math.ceil((resetTime.getTime() - now.getTime()) / 60000);
+    const timeLabel = hoursLeft < 1 ? `${minutesLeft} мин` : `${hoursLeft} ч`;
     return (
       <AppShell title="Streetwear Finder" subtitle="Лимит исчерпан" onBack={() => setScreen('home')}>
         <section className="error-card">
@@ -566,7 +585,7 @@ export default function App() {
           <h2>Дневной лимит исчерпан</h2>
           <p>
             Ты отправил максимальное количество запросов на сегодня. Лимит обновится через{' '}
-            <strong>{hoursLeft} ч</strong> — в полночь по московскому времени.
+            <strong>{timeLabel}</strong>.
           </p>
           <div className="tips-card tight" style={{ marginTop: 16 }}>
             <div>
