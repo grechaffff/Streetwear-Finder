@@ -38,7 +38,8 @@ function initCrop(w: number, h: number): Crop {
 }
 
 export function CropScreen({ imageUrl, onDone, onSkip, onBack }: CropScreenProps) {
-  const imgRef = useRef<HTMLImageElement>(null);
+  const imgRef       = useRef<HTMLImageElement>(null);
+  const areaRef      = useRef<HTMLDivElement>(null);
   const [crop, setCrop]         = useState<Crop>();
   const [done, setDone]         = useState<PixelCrop>();
   const [zoom, setZoom]         = useState(1);
@@ -48,26 +49,48 @@ export function CropScreen({ imageUrl, onDone, onSkip, onBack }: CropScreenProps
 
   const dragging  = useRef(false);
   const panOrigin = useRef({ mx: 0, my: 0, px: 0, py: 0 });
+  // актуальные zoom/baseSize/pan без closure-lag для clamp внутри handlers
+  const stateRef  = useRef({ zoom: 1, baseW: 0, baseH: 0, panX: 0, panY: 0 });
+
+  const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
+
+  const clampPan = (px: number, py: number, z: number, bw: number, bh: number) => {
+    const area = areaRef.current;
+    if (!area || !bw) return { x: px, y: py };
+    const maxX = Math.max(0, (bw * z - area.clientWidth)  / 2);
+    const maxY = Math.max(0, (bh * z - area.clientHeight) / 2);
+    return { x: clamp(px, -maxX, maxX), y: clamp(py, -maxY, maxY) };
+  };
 
   const onImageLoad = useCallback((e: React.SyntheticEvent<HTMLImageElement>) => {
     const { width, height } = e.currentTarget;
+    stateRef.current.baseW = width;
+    stateRef.current.baseH = height;
     setBaseSize({ w: width, h: height });
     setCrop(initCrop(width, height));
   }, []);
 
-  // При зуме двигаем пан так, чтобы центр картинки оставался в центре экрана
   const changeZoom = (z: number) => {
+    const { baseW, baseH } = stateRef.current;
     if (z === 1) {
+      stateRef.current.zoom = 1;
+      stateRef.current.panX = 0;
+      stateRef.current.panY = 0;
       setZoom(1);
       setPan({ x: 0, y: 0 });
       return;
     }
-    const dz = z - zoom;
-    setPan(prev => ({
-      x: prev.x - (dz * baseSize.w) / 2,
-      y: prev.y - (dz * baseSize.h) / 2,
-    }));
+    const dz = z - stateRef.current.zoom;
+    const raw = {
+      x: stateRef.current.panX - (dz * baseW) / 2,
+      y: stateRef.current.panY - (dz * baseH) / 2,
+    };
+    const clamped = clampPan(raw.x, raw.y, z, baseW, baseH);
+    stateRef.current.zoom = z;
+    stateRef.current.panX = clamped.x;
+    stateRef.current.panY = clamped.y;
     setZoom(z);
+    setPan(clamped);
   };
 
   // Пан только по фону, не по рамке/ручкам кропа
@@ -80,16 +103,24 @@ export function CropScreen({ imageUrl, onDone, onSkip, onBack }: CropScreenProps
     ) return;
 
     dragging.current = true;
-    panOrigin.current = { mx: e.clientX, my: e.clientY, px: pan.x, py: pan.y };
+    panOrigin.current = {
+      mx: e.clientX, my: e.clientY,
+      px: stateRef.current.panX, py: stateRef.current.panY,
+    };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
 
   const onPanMove = (e: React.PointerEvent) => {
     if (!dragging.current) return;
-    setPan({
+    const { zoom: z, baseW, baseH } = stateRef.current;
+    const raw = {
       x: panOrigin.current.px + (e.clientX - panOrigin.current.mx),
       y: panOrigin.current.py + (e.clientY - panOrigin.current.my),
-    });
+    };
+    const clamped = clampPan(raw.x, raw.y, z, baseW, baseH);
+    stateRef.current.panX = clamped.x;
+    stateRef.current.panY = clamped.y;
+    setPan(clamped);
   };
 
   const onPanUp = () => { dragging.current = false; };
@@ -120,6 +151,7 @@ export function CropScreen({ imageUrl, onDone, onSkip, onBack }: CropScreenProps
       </div>
 
       <div
+        ref={areaRef}
         className="crop-area"
         onPointerDown={onPanDown}
         onPointerMove={onPanMove}
