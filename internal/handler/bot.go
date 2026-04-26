@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/streetfinder/app/internal/repository"
@@ -17,15 +18,17 @@ type BotHandler struct {
 	appURL    string
 	ownerID   int64
 	stats     *repository.StatsRepository
+	users     *repository.UserRepository
 	startTime time.Time
 }
 
-func NewBotHandler(botToken, appURL string, ownerID int64, stats *repository.StatsRepository) *BotHandler {
+func NewBotHandler(botToken, appURL string, ownerID int64, stats *repository.StatsRepository, users *repository.UserRepository) *BotHandler {
 	return &BotHandler{
 		botToken:  botToken,
 		appURL:    appURL,
 		ownerID:   ownerID,
 		stats:     stats,
+		users:     users,
 		startTime: time.Now(),
 	}
 }
@@ -94,15 +97,22 @@ func (h *BotHandler) Webhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	switch upd.Message.Text {
-	case "/start":
+	text := upd.Message.Text
+	switch {
+	case text == "/start" || strings.HasPrefix(text, "/start "):
+		source := "organic"
+		if parts := strings.SplitN(text, " ", 2); len(parts) == 2 && parts[1] != "" {
+			source = parts[1]
+		}
+		h.users.Upsert(context.Background(), upd.Message.From.ID, "", "", source)
 		h.sendWelcome(upd.Message.Chat.ID)
-	case "/stats":
+	case text == "/stats":
 		if h.ownerID != 0 && upd.Message.From.ID != h.ownerID {
 			h.sendMessage(upd.Message.Chat.ID, "⛔ Команда доступна только администратору.")
 		} else {
 			h.sendStats(upd.Message.Chat.ID)
 		}
+	default:
 	}
 
 	w.WriteHeader(http.StatusOK)
@@ -121,6 +131,14 @@ func (h *BotHandler) sendStats(chatID int64) {
 	mins := int(uptime.Minutes()) % 60
 	uptimeStr := fmt.Sprintf("%dд %dч %dм", days, hours, mins)
 
+	sourcesText := ""
+	if len(s.Sources) > 0 {
+		sourcesText = "\n\n📱 <b>Источники</b>\n"
+		for _, ss := range s.Sources {
+			sourcesText += fmt.Sprintf("  %s: <b>%d</b>\n", ss.Source, ss.Count)
+		}
+	}
+
 	text := fmt.Sprintf(
 		"📊 <b>Streetwear Finder — Статистика</b>\n\n"+
 			"👥 <b>Пользователи</b>\n"+
@@ -132,10 +150,10 @@ func (h *BotHandler) sendStats(chatID int64) {
 			"  Сегодня: <b>%d</b>\n"+
 			"  Вчера: <b>%d</b>\n\n"+
 			"⚙️ <b>Система</b>\n"+
-			"  Uptime: <b>%s</b>",
+			"  Uptime: <b>%s</b>%s",
 		s.UsersTotal, s.UsersToday, s.UsersWeek,
 		s.QueriesTotal, s.QueriesToday, s.QueriesYest,
-		uptimeStr,
+		uptimeStr, sourcesText,
 	)
 
 	h.sendMessage(chatID, text)

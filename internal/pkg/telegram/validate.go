@@ -18,10 +18,11 @@ var ErrInvalidHash = errors.New("invalid telegram hash")
 var ErrExpiredData = errors.New("telegram initData expired")
 
 type InitData struct {
-	QueryID  string    `json:"query_id"`
-	User     TgUser    `json:"user"`
-	AuthDate time.Time `json:"auth_date"`
-	Hash     string    `json:"hash"`
+	QueryID    string    `json:"query_id"`
+	StartParam string    `json:"start_param"`
+	User       TgUser    `json:"user"`
+	AuthDate   time.Time `json:"auth_date"`
+	Hash       string    `json:"hash"`
 }
 
 type TgUser struct {
@@ -84,9 +85,10 @@ func ValidateInitData(rawInitData, botToken string) (*InitData, error) {
 	}
 
 	return &InitData{
-		QueryID:  params.Get("query_id"),
-		User:     tgUser,
-		AuthDate: authDate,
-		Hash:     receivedHash,
+		QueryID:    params.Get("query_id"),
+		StartParam: params.Get("start_param"),
+		User:       tgUser,
+		AuthDate:   authDate,
+		Hash:       receivedHash,
 	}, nil
 }

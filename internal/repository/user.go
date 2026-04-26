@@ -23,11 +23,11 @@ func (r *UserRepository) GetByTelegramID(ctx context.Context, telegramID int64) 
 	u := &model.User{}
 	err := r.db.QueryRow(ctx, `
 		SELECT id, telegram_id, username, first_name,
-		       queries_today, queries_total, preferences, created_at, updated_at
+		       queries_today, queries_total, preferences, source, created_at, updated_at
 		FROM users WHERE telegram_id = $1
 	`, telegramID).Scan(
 		&u.ID, &u.TelegramID, &u.Username, &u.FirstName,
-		&u.QueriesToday, &u.QueriesTotal, &u.Preferences, &u.CreatedAt, &u.UpdatedAt,
+		&u.QueriesToday, &u.QueriesTotal, &u.Preferences, &u.Source, &u.CreatedAt, &u.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
@@ -35,20 +35,22 @@ func (r *UserRepository) GetByTelegramID(ctx context.Context, telegramID int64) 
 	return u, err
 }
 
-func (r *UserRepository) Upsert(ctx context.Context, telegramID int64, username, firstName string) (*model.User, error) {
+// Upsert создаёт пользователя или обновляет имя/username.
+// source сохраняется только при первой регистрации — не перезаписывается при повторных входах.
+func (r *UserRepository) Upsert(ctx context.Context, telegramID int64, username, firstName, source string) (*model.User, error) {
 	u := &model.User{}
 	err := r.db.QueryRow(ctx, `
-		INSERT INTO users (telegram_id, username, first_name)
-		VALUES ($1, $2, $3)
+		INSERT INTO users (telegram_id, username, first_name, source)
+		VALUES ($1, $2, $3, $4)
 		ON CONFLICT (telegram_id) DO UPDATE
-			SET username = EXCLUDED.username,
+			SET username   = EXCLUDED.username,
 			    first_name = EXCLUDED.first_name,
 			    updated_at = NOW()
 		RETURNING id, telegram_id, username, first_name,
-		          queries_today, queries_total, preferences, created_at, updated_at
-	`, telegramID, username, firstName).Scan(
+		          queries_today, queries_total, preferences, source, created_at, updated_at
+	`, telegramID, username, firstName, source).Scan(
 		&u.ID, &u.TelegramID, &u.Username, &u.FirstName,
-		&u.QueriesToday, &u.QueriesTotal, &u.Preferences, &u.CreatedAt, &u.UpdatedAt,
+		&u.QueriesToday, &u.QueriesTotal, &u.Preferences, &u.Source, &u.CreatedAt, &u.UpdatedAt,
 	)
 	return u, err
 }

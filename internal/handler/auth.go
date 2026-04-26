@@ -46,7 +46,7 @@ func (h *AuthHandler) DevAuth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := h.users.Upsert(r.Context(), 999999, "dev_user", "Dev")
+	user, err := h.users.Upsert(r.Context(), 999999, "dev_user", "Dev", "dev")
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -80,7 +80,11 @@ func (h *AuthHandler) TelegramAuth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := h.users.Upsert(r.Context(), initData.User.ID, initData.User.Username, initData.User.FirstName)
+	source := initData.StartParam
+	if source == "" {
+		source = "organic"
+	}
+	user, err := h.users.Upsert(r.Context(), initData.User.ID, initData.User.Username, initData.User.FirstName, source)
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return

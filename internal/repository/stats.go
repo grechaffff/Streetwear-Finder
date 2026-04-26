@@ -13,6 +13,12 @@ type Stats struct {
 	QueriesTotal int
 	QueriesToday int
 	QueriesYest  int
+	Sources      []SourceStat
+}
+
+type SourceStat struct {
+	Source string
+	Count  int
 }
 
 type StatsRepository struct {
@@ -39,5 +45,26 @@ func (r *StatsRepository) Get(ctx context.Context) (*Stats, error) {
 		&s.UsersTotal, &s.UsersToday, &s.UsersWeek,
 		&s.QueriesTotal, &s.QueriesToday, &s.QueriesYest,
 	)
-	return s, err
+	if err != nil {
+		return s, err
+	}
+
+	rows, err := r.db.Query(ctx, `
+		SELECT source, COUNT(*) AS cnt
+		FROM users
+		WHERE source != ''
+		GROUP BY source
+		ORDER BY cnt DESC
+	`)
+	if err != nil {
+		return s, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ss SourceStat
+		if err := rows.Scan(&ss.Source, &ss.Count); err == nil {
+			s.Sources = append(s.Sources, ss)
+		}
+	}
+	return s, nil
 }
