@@ -266,7 +266,7 @@ export default function App() {
     setScreen('history');
     try {
       const items = await getHistory();
-      setHistory(items);
+      setHistory(items ?? []);
     } catch {
       setHistory([]);
     } finally {

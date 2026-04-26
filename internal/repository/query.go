@@ -87,7 +87,7 @@ func (r *QueryRepository) ListByUser(ctx context.Context, userID int64, limit, o
 	}
 	defer rows.Close()
 
-	var queries []*model.Query
+	queries := make([]*model.Query, 0)
 	for rows.Next() {
 		q := &model.Query{}
 		if err := rows.Scan(
