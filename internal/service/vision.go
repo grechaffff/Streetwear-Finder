@@ -44,6 +44,7 @@ JAPANESE: Neighborhood, Visvim, Wtaps, Undercover, CDG, Engineered Garments, Kap
 KOREAN/ASIAN: Ader Error, Wooyoungmi, Post Archive Faction, Gentle Monster
 ESSENTIALS/FOG: Fear of God, Essentials (FOG)
 COLLAB-HEAVY: Travis Scott x Nike, Yeezy, Drew House, Rhude, Amiri, Chrome Hearts, Marcelo Miracles
+RUSSIAN/CIS: Кошмар, Dead Dynasty, Юность, GATE31, 12storeez, Syndicate, Molodost, Свобода, Волчок, Эндорфин, Sorry I Am Not, Outlaw Moscow, Вещдок, Vне, Sputnik 1985, Fake Moscow, Anteater, Codered, Back Side, Anteater, Iriedaily Russia, Converse Russia collab
 MASS MARKET: Zara, H&M, Uniqlo, Pull&Bear, ASOS
 
 ## ПРАВИЛА
