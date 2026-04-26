@@ -139,6 +139,9 @@ func main() {
 		if err := botHandler.SetWebhook(cfg.Telegram.WebhookURL); err != nil {
 			log.Printf("warning: set webhook: %v", err)
 		}
+		if err := botHandler.SetCommands(); err != nil {
+			log.Printf("warning: set commands: %v", err)
+		}
 	}
 	go botHandler.NotifyStartup()
 

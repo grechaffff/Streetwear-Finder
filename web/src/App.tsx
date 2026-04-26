@@ -261,6 +261,7 @@ export default function App() {
   );
 
   const openHistory = async () => {
+    setHistory([]);
     setHistoryLoading(true);
     setScreen('history');
     try {
@@ -626,6 +627,9 @@ export default function App() {
           <div className="actions-stack" style={{ marginTop: 20 }}>
             <button className="primary-button" type="button" onClick={() => setScreen('home')}>
               Загрузить фото
+            </button>
+            <button className="secondary-button" type="button" onClick={() => setScreen('home')}>
+              ← На главный экран
             </button>
           </div>
         </section>

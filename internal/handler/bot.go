@@ -33,6 +33,31 @@ func NewBotHandler(botToken, appURL string, ownerID int64, stats *repository.Sta
 	}
 }
 
+// SetCommands регистрирует команды бота — они появляются при вводе / в Telegram.
+func (h *BotHandler) SetCommands() error {
+	url := fmt.Sprintf("https://api.telegram.org/bot%s/setMyCommands", h.botToken)
+	body, _ := json.Marshal(map[string]any{
+		"commands": []map[string]string{
+			{"command": "start", "description": "Открыть Streetwear Finder"},
+			{"command": "stats", "description": "Статистика (только для админа)"},
+		},
+	})
+	resp, err := http.Post(url, "application/json", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	var result struct {
+		OK bool `json:"ok"`
+	}
+	json.NewDecoder(resp.Body).Decode(&result)
+	if !result.OK {
+		return fmt.Errorf("setMyCommands failed")
+	}
+	log.Println("telegram bot commands registered")
+	return nil
+}
+
 // SetWebhook регистрирует webhook в Telegram при старте сервера.
 func (h *BotHandler) SetWebhook(webhookURL string) error {
 	url := fmt.Sprintf("https://api.telegram.org/bot%s/setWebhook", h.botToken)
