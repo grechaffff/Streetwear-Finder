@@ -14,7 +14,8 @@ import (
 
 const (
 	maxDimension = 1920
-	jpegQuality  = 88
+	minDimension = 640 // upscale crops smaller than this for better AI recognition
+	jpegQuality  = 92
 )
 
 // ProcessedImage — результат обработки: всегда JPEG, не больше 1920px по длинной стороне.
@@ -55,11 +56,14 @@ func ProcessImage(data []byte) (*ProcessedImage, error) {
 	bounds := img.Bounds()
 	w, h := bounds.Dx(), bounds.Dy()
 
+	isSmall := w < minDimension && h < minDimension
 	if w > maxDimension || h > maxDimension {
 		img = scaleDown(img, w, h)
+	} else if isSmall {
+		img = scaleUp(img, w, h)
 	}
 
-	img = enhanceForVision(img)
+	img = enhanceForVision(img, isSmall)
 
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: jpegQuality}); err != nil {
@@ -70,8 +74,14 @@ func ProcessImage(data []byte) (*ProcessedImage, error) {
 }
 
 // enhanceForVision sharpens and boosts contrast to improve brand logo legibility.
-func enhanceForVision(src image.Image) image.Image {
-	return adjustContrast(sharpen(src), 1.15)
+// Small images (upscaled crops) get stronger sharpening since they tend to be blurry.
+func enhanceForVision(src image.Image, isSmall bool) image.Image {
+	contrastFactor := 1.15
+	if isSmall {
+		src = sharpen(src) // double sharpen pass for upscaled crops
+		contrastFactor = 1.25
+	}
+	return adjustContrast(sharpen(src), contrastFactor)
 }
 
 // sharpen applies a 3x3 unsharp kernel [0,-1,0 / -1,5,-1 / 0,-1,0].
@@ -145,6 +155,27 @@ func clampUint8(v float64) uint8 {
 		return 255
 	}
 	return uint8(v)
+}
+
+// scaleUp увеличивает маленькие кропы до minDimension по длинной стороне.
+func scaleUp(src image.Image, w, h int) image.Image {
+	var newW, newH int
+	if w >= h {
+		newW = minDimension
+		newH = h * minDimension / w
+	} else {
+		newH = minDimension
+		newW = w * minDimension / h
+	}
+	if newH == 0 {
+		newH = 1
+	}
+	if newW == 0 {
+		newW = 1
+	}
+	dst := image.NewRGBA(image.Rect(0, 0, newW, newH))
+	draw.CatmullRom.Scale(dst, dst.Bounds(), src, src.Bounds(), draw.Over, nil)
+	return dst
 }
 
 // scaleDown уменьшает изображение до maxDimension по длинной стороне, сохраняя пропорции.

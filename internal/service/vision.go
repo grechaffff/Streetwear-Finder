@@ -43,10 +43,11 @@ SKATE: Vans, Thrasher, Santa Cruz, Polar Skate Co., Fucking Awesome, Quasi, Spit
 JAPANESE: Neighborhood, Visvim, Wtaps, Undercover, CDG, Engineered Garments, Kapital, Needles, Human Made
 KOREAN/ASIAN: Ader Error, Wooyoungmi, Post Archive Faction, Gentle Monster
 ESSENTIALS/FOG: Fear of God, Essentials (FOG)
-COLLAB-HEAVY: Travis Scott x Nike, Yeezy, Drew House, Rhude, Amiri, Chrome Hearts
+COLLAB-HEAVY: Travis Scott x Nike, Yeezy, Drew House, Rhude, Amiri, Chrome Hearts, Marcelo Miracles
 MASS MARKET: Zara, H&M, Uniqlo, Pull&Bear, ASOS
 
 ## ПРАВИЛА
+- Если фото крупноплановое (кроп логотипа/детали) — сосредоточься только на видимых элементах, не ищи силуэт
 - confidence_score: 90-100 = вижу логотип/бирку; 70-89 = характерные детали; 50-69 = стиль/силуэт; 30-49 = предположение; 0-29 = нельзя определить
 - Если confidence_score < 50: brand = "unknown"
 - Не выдумывай бренд — честный "unknown" лучше неверного угадывания

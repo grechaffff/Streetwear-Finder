@@ -2,6 +2,9 @@
 
 Telegram Mini App для распознавания стритвир-брендов по фотографиям. Пользователь загружает фото одежды — получает название бренда, уровень уверенности, поисковые запросы и ссылки на маркетплейсы.
 
+Лендинг: [streetwearfinder.com](https://streetwearfinder.com)  
+Mini App: [t.me/streetwearfinder_bot](https://t.me/streetwearfinder_bot)
+
 ---
 
 ## Как это работает
@@ -29,8 +32,9 @@ confidence < 50? → Claude Style Fallback: передаёт visual details, г�
 | Компонент | Технология |
 |-----------|-----------|
 | Backend | Go 1.25 (Chi router) |
-| AI / Vision | Claude Sonnet 4.5 через OpenRouter |
-| Frontend | React 18 + TypeScript + Vite |
+| AI / Vision | Claude Sonnet 4.6 через OpenRouter |
+| Mini App (фронтенд) | React 18 + TypeScript + Vite |
+| Лендинг | React 18 + JSX + Vite |
 | База данных | PostgreSQL 16 |
 | Кэш | Redis 7 |
 | Хранение фото | MinIO (S3-совместимый) |
@@ -49,7 +53,8 @@ StreetFinder/
 │   ├── handler/
 │   │   ├── auth.go                 # POST /auth/telegram, POST /auth/dev
 │   │   ├── image.go                # POST /image/analyze, GET /image/:id/result
-│   │   └── history.go              # GET /history, DELETE /history/:id
+│   │   ├── history.go              # GET /history, DELETE /history/:id
+│   │   └── bot.go                  # Telegram bot webhook
 │   ├── middleware/
 │   │   ├── auth.go                 # JWT-проверка
 │   │   ├── cors.go                 # CORS для Mini App
@@ -59,7 +64,8 @@ StreetFinder/
 │   │   └── image.go                # Валидация, ресайз, sharpen, контраст, JPEG
 │   ├── repository/
 │   │   ├── user.go                 # CRUD пользователей
-│   │   └── query.go                # История запросов
+│   │   ├── query.go                # История запросов
+│   │   └── stats.go                # Статистика
 │   ├── model/
 │   │   ├── user.go                 # User (telegram_id, stats)
 │   │   ├── query.go                # Query, QueryStatus, VisionResult
@@ -67,22 +73,30 @@ StreetFinder/
 │   └── pkg/
 │       ├── telegram/validate.go    # Валидация Telegram initData (HMAC-SHA256)
 │       └── storage/s3.go           # MinIO клиент
-├── web/
+├── web/                            # Telegram Mini App
 │   ├── src/
 │   │   ├── App.tsx                 # Навигация между экранами, интеграция API
-│   │   ├── types.ts                # TypeScript типы (UI + API)
 │   │   ├── api/client.ts           # fetch-обёртка: auth, analyze, poll, маппинг
-│   │   ├── components/             # AppShell, UploadCard, ResultHero, StoreCard...
-│   │   └── data/mock.ts            # Mock-данные для dev-режима
+│   │   └── components/             # AppShell, CropScreen, ResultHero, Onboarding...
 │   ├── index.html                  # Telegram WebApp SDK подключён
-│   └── vite.config.ts              # Прокси /api → localhost:8080
+│   └── vite.config.js
+├── landing/                        # Публичный лендинг (streetwearfinder.com)
+│   ├── src/
+│   │   ├── App.jsx
+│   │   └── components/             # Hero, Features, HowItWorks, FAQ, Footer, Marquee
+│   ├── public/
+│   │   ├── sitemap.xml             # Карта сайта для Google
+│   │   ├── robots.txt              # Директивы для поисковых ботов
+│   │   └── google5be37ae91ae2eb00.html  # Google Search Console верификация
+│   └── index.html                  # SEO: title, description, OG, structured data
 ├── migrations/
 │   ├── 001_users.sql
 │   ├── 002_queries.sql
 │   └── 003_brands.sql
 ├── Dockerfile                      # Multi-stage build Go приложения
 ├── docker-compose.yml              # Все сервисы для продакшна
-├── nginx.conf                      # Статика + proxy на Go
+├── nginx.conf                      # Статика лендинга + proxy на Go + MinIO
+├── IMPROVEMENTS.md                 # Дорожная карта улучшений (P0–P3)
 └── .env.example                    # Шаблон переменных окружения
 ```
 
@@ -126,15 +140,21 @@ go run ./cmd/server
 
 Сервер на `http://localhost:8080`
 
-### 4. Фронтенд
+### 4. Mini App (фронтенд)
 
 ```bash
-cd web
-npm install
-npm run dev
+cd web && npm install && npm run dev
 ```
 
 Открой `http://localhost:5173`
+
+### 5. Лендинг
+
+```bash
+cd landing && npm install && npm run dev
+```
+
+Открой `http://localhost:5174`
 
 ---
 
@@ -145,30 +165,32 @@ npm run dev
 - Ubuntu 22.04 / 24.04
 - Docker + Docker Compose
 - 2 vCPU / 4 GB RAM / 60 GB SSD
+- Домен с SSL (Let's Encrypt)
 
-### 1. Сборка фронтенда (локально)
-
-```bash
-cd web && npm install && npm run build
-```
-
-### 2. Загрузка файлов на сервер
+### Деплой новой версии
 
 ```bash
-scp -r cmd internal migrations web/dist Dockerfile docker-compose.yml nginx.conf .env \
-  root@YOUR_SERVER_IP:/opt/streetfinder/
+# На сервере (/opt/streetfinder)
+cd /opt/streetfinder && git pull origin main && cd landing && npm run build
+cd /opt/streetfinder && docker compose restart nginx
 ```
 
-### 3. Запуск на сервере
+Если менялся Go-бэкенд:
+
+```bash
+cd /opt/streetfinder && docker compose up -d --build app
+```
+
+### Первый запуск
 
 ```bash
 ssh root@YOUR_SERVER_IP
 cd /opt/streetfinder
-chmod -R 755 migrations web/dist
+cp .env.example .env  # заполнить
 docker compose up -d --build
 ```
 
-### 4. Проверка
+### Проверка
 
 ```bash
 docker compose ps
@@ -261,7 +283,7 @@ curl http://localhost:8080/api/v1/image/$QUERY_ID/result \
 
 ### Распознавание через Claude Vision
 
-**Основной запрос:** один вызов Claude — анализирует фото и возвращает структурированный JSON: бренд, категория, цвет, стиль, поисковые запросы, маркетплейсы, оценка цены. Статичный промт помечен `cache_control: ephemeral` — кешируется на стороне Anthropic, снижая стоимость повторных запросов на ~90%.
+**Основной запрос:** один вызов Claude Sonnet 4.6 — анализирует фото и возвращает структурированный JSON: бренд, категория, цвет, стиль, поисковые запросы, маркетплейсы, оценка цены. Статичный промт помечен `cache_control: ephemeral` — кешируется на стороне Anthropic, снижая стоимость повторных запросов на ~90%.
 
 **Стилевой fallback** (автоматически при `confidence_score < 50`): Claude получает визуальные детали из первого ответа и генерирует 5 поисковых запросов для Grailed/StockX/Poizon + список похожих брендов по стилю.
 
@@ -274,6 +296,18 @@ curl http://localhost:8080/api/v1/image/$QUERY_ID/result \
 | 50–69 | Стиль и силуэт |
 | 30–49 | Предположение |
 | 0–29 | Невозможно определить |
+
+---
+
+## SEO и индексация
+
+Лендинг оптимизирован для поиска по запросам типа «сфоткай вещь узнай бренд»:
+
+- `<title>` и `<h1>` содержат целевую фразу
+- `sitemap.xml` — зарегистрирован в Google Search Console
+- `robots.txt` — открыт для индексации
+- Structured Data (Schema.org `WebApplication`)
+- Open Graph для шеринга в соцсетях
 
 ---
 
@@ -315,7 +349,6 @@ JWT_SECRET=your-secret-key
 **Dev-режим** (браузер без Telegram)
 - Авторизация через `/auth/dev` (только если `BOT_TOKEN=test_token`)
 - Если бэкенд недоступен — автоматически включается mock с тестовыми данными
-- Переключатель сценариев: «Успешный» / «Низкая точность»
 
 **Production** (внутри Telegram)
 - Авторизация через `Telegram.WebApp.initData` с HMAC-SHA256 валидацией
@@ -350,31 +383,15 @@ make tidy     # go mod tidy
 
 ---
 
-## Changelog
-
-### Последние улучшения
-
-**Vision API — оптимизация производительности**
-- Убрали двухэтапный Chain-of-Thought (2 вызова Claude → 1). Время ответа сократилось с 40–80 сек до 15–30 сек
-- Добавили prompt caching (`cache_control: ephemeral`) на статичный промт — кешируется на стороне Anthropic, экономия ~90% токенов на промте
-- Исправили стилевой fallback: теперь Claude получает визуальные детали из основного ответа и генерирует релевантные запросы, а не абстрактные
-
-**Frontend — UX**
-- Счётчик секунд на экране анализа («Анализируем... 14с»)
-- Кнопка «Скопировать запрос» вместо ссылок на Grailed — одно нажатие копирует лучший поисковый запрос в буфер
-- Маркетплейсы в «Где купить» формируются из ответа API с реальными URL для поиска (Grailed, StockX, GOAT, Farfetch, Lamoda, Depop, Vinted, Poizon)
-- Polling увеличен до 2 минут (120 попыток) — исправлял ложный таймаут при долгом ответе
-
----
-
 ## Этапы разработки
 
 - [x] **Этап 1** — Фундамент: Go-проект, Docker, PostgreSQL, Telegram auth, JWT
 - [x] **Этап 1.5** — Фронтенд: React Mini App, API-клиент, Telegram SDK, прокси
 - [x] **Этап 2** — Vision API: Claude CoT, обработка изображений, MinIO, style fallback
-- [ ] **Этап 3** — Поиск похожих: парсинг маркетплейсов (Grailed, StockX, Poizon)
-- [ ] **Этап 4** — Полировка: HTTPS, домен, мониторинг, оптимизация промптов
-- [ ] **Этап 5** — Бета-запуск: BotFather, тест с реальными пользователями
+- [x] **Этап 3** — Лендинг: SEO, sitemap, robots.txt, Google Search Console, OG-теги
+- [x] **Этап 4** — Инфраструктура: HTTPS, домен, деплой через Docker Compose
+- [ ] **Этап 5** — Полировка: HEIC-поддержка, мониторинг (UptimeRobot), кнопка шеринга
+- [ ] **Этап 6** — Бета-запуск: реальные пользователи, аналитика, оптимизация промптов
 
 ---
 

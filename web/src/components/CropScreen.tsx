@@ -56,8 +56,14 @@ async function getCroppedBlob(
     0, 0, canvas.width, canvas.height,
   );
 
+  // PNG for small crops (lossless — avoids double JPEG compression on backend)
+  const usePng = canvas.width < 800 || canvas.height < 800;
   return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(b => b ? resolve(b) : reject(new Error('toBlob failed')), 'image/jpeg', 0.92);
+    canvas.toBlob(
+      b => b ? resolve(b) : reject(new Error('toBlob failed')),
+      usePng ? 'image/png' : 'image/jpeg',
+      usePng ? undefined : 0.95,
+    );
   });
 }
 
@@ -202,7 +208,8 @@ export function CropScreen({ imageUrl, onDone, onSkip, onBack }: CropScreenProps
         sr.current.panX, sr.current.panY,
         sr.current.zoom, sr.current.baseW, sr.current.baseH,
       );
-      onDone(new File([blob], 'cropped.jpg', { type: 'image/jpeg' }));
+      const isPng = blob.type === 'image/png';
+      onDone(new File([blob], isPng ? 'cropped.png' : 'cropped.jpg', { type: blob.type }));
     } catch {
       setLoading(false);
     }
