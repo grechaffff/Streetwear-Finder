@@ -67,6 +67,24 @@ async function getCroppedBlob(
   });
 }
 
+async function normalizeToFile(img: HTMLImageElement): Promise<File | null> {
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width  = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0);
+    const blob = await new Promise<Blob | null>(resolve =>
+      canvas.toBlob(resolve, 'image/jpeg', 0.92)
+    );
+    if (!blob) return null;
+    return new File([blob], 'image.jpg', { type: 'image/jpeg' });
+  } catch {
+    return null;
+  }
+}
+
 export function CropScreen({ imageUrl, onDone, onSkip, onBack }: CropScreenProps) {
   const imgRef     = useRef<HTMLImageElement>(null);
   const areaRef    = useRef<HTMLDivElement>(null);
@@ -223,7 +241,18 @@ export function CropScreen({ imageUrl, onDone, onSkip, onBack }: CropScreenProps
       <div className="crop-header">
         <button className="crop-back-btn" type="button" onClick={onBack}>←</button>
         <span className="crop-title">Выбери область</span>
-        <button className="crop-skip-btn" type="button" onClick={onSkip}>Пропустить</button>
+        <button
+          className="crop-skip-btn"
+          type="button"
+          onClick={async () => {
+            const img = imgRef.current;
+            if (img?.complete && img.naturalWidth > 0) {
+              const file = await normalizeToFile(img);
+              if (file) { onDone(file); return; }
+            }
+            onSkip();
+          }}
+        >Пропустить</button>
       </div>
 
       <div className="crop-hint">
