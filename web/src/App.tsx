@@ -102,13 +102,13 @@ export default function App() {
   // Auth on mount: Telegram → dev endpoint → fallback mock
   useEffect(() => {
     const tg = window.Telegram?.WebApp;
+    tg?.ready();
+    tg?.expand();
     const applyAuth = ({ token, user }: { token: string; user: { queries_today: number } }) => {
       setToken(token);
       setQueriesUsed(user.queries_today ?? 0);
     };
     if (tg?.initData) {
-      tg.ready();
-      tg.expand();
       authTelegram(tg.initData)
         .then(applyAuth)
         .catch(() => authDev().then(applyAuth).catch(() => setUseMock(true)));
