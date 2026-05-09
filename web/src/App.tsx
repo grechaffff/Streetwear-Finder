@@ -647,10 +647,15 @@ export default function App() {
               && !item.image_url.startsWith('local://')
               && !item.image_url.includes('minio:');
 
+            const normalizeUrl = (url: string) => {
+              try { return new URL(url).pathname; } catch { return url; }
+            };
+            const imgSrc = isPublicUrl ? normalizeUrl(item.image_url) : '';
+
             const openResult = () => {
               const mapped = mapApiQueryToResult(item);
               setResult(mapped);
-              setImageUrl(isPublicUrl ? item.image_url : '');
+              setImageUrl(imgSrc);
               setFromHistory(true);
               setScreen(confidence < 50 ? 'low-confidence' : 'result');
             };
@@ -659,7 +664,7 @@ export default function App() {
               <article key={item.id} className="history-card" onClick={openResult}>
                 <div className="history-image-shell">
                   {isPublicUrl
-                    ? <img src={item.image_url} alt={brand} className="history-image" />
+                    ? <img src={imgSrc} alt={brand} className="history-image" />
                     : <div className="history-image-placeholder">SF</div>}
                 </div>
                 <div className="history-copy">
