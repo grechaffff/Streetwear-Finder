@@ -643,14 +643,10 @@ export default function App() {
             const date = new Date(item.created_at).toLocaleDateString('ru-RU', {
               day: 'numeric', month: 'short',
             });
-            const isPublicUrl = item.image_url
+            const imgSrc = item.image_url
               && !item.image_url.startsWith('local://')
-              && !item.image_url.includes('minio:');
-
-            const normalizeUrl = (url: string) => {
-              try { return new URL(url).pathname; } catch { return url; }
-            };
-            const imgSrc = isPublicUrl ? normalizeUrl(item.image_url) : '';
+              && !item.image_url.includes('minio:')
+              ? item.image_url : '';
 
             const openResult = () => {
               const mapped = mapApiQueryToResult(item);
@@ -663,8 +659,8 @@ export default function App() {
             return (
               <article key={item.id} className="history-card" onClick={openResult}>
                 <div className="history-image-shell">
-                  {isPublicUrl
-                    ? <img src={imgSrc} alt={brand} className="history-image" />
+                  {imgSrc
+                    ? <img src={imgSrc} alt={brand} className="history-image" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
                     : <div className="history-image-placeholder">SF</div>}
                 </div>
                 <div className="history-copy">
