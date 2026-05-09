@@ -36,9 +36,10 @@ declare global {
 }
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>(() =>
-    localStorage.getItem('sf_onboarding_done') ? 'home' : 'splash'
-  );
+  const [screen, setScreen] = useState<Screen>(() => {
+    try { return localStorage.getItem('sf_onboarding_done') ? 'home' : 'splash'; }
+    catch { return 'splash'; }
+  });
   const [onboardingIndex, setOnboardingIndex] = useState(0);
   const [imageUrl, setImageUrl] = useState<string>('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
