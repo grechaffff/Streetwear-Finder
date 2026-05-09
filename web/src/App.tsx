@@ -50,6 +50,8 @@ export default function App() {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [history, setHistory] = useState<ApiQuery[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authError, setAuthError] = useState(false);
   const [fromHistory, setFromHistory] = useState(false);
   const [queriesUsed, setQueriesUsed] = useState(0);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -104,19 +106,34 @@ export default function App() {
     const tg = window.Telegram?.WebApp;
     tg?.ready();
     tg?.expand();
+
+    const timeout = setTimeout(() => {
+      setAuthLoading(false);
+      setAuthError(true);
+    }, 10000);
+
     const applyAuth = ({ token, user }: { token: string; user: { queries_today: number } }) => {
+      clearTimeout(timeout);
       setToken(token);
       setQueriesUsed(user.queries_today ?? 0);
+      setAuthLoading(false);
     };
+
+    const onFail = () => {
+      clearTimeout(timeout);
+      setUseMock(true);
+      setAuthLoading(false);
+    };
+
     if (tg?.initData) {
       authTelegram(tg.initData)
         .then(applyAuth)
-        .catch(() => authDev().then(applyAuth).catch(() => setUseMock(true)));
+        .catch(() => authDev().then(applyAuth).catch(onFail));
     } else {
-      authDev()
-        .then(applyAuth)
-        .catch(() => setUseMock(true));
+      authDev().then(applyAuth).catch(onFail);
     }
+
+    return () => clearTimeout(timeout);
   }, []);
 
   // Blob URL cleanup
@@ -709,6 +726,24 @@ export default function App() {
         </div>
       </section>
     </AppShell>
+  );
+
+  if (authLoading) return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', gap: 16, background: '#0f1117', color: '#c6ff2c' }}>
+      <svg width="40" height="52" viewBox="0 0 13 17" fill="none"><path d="M6.5 0L2 8.5H5.5L4 17 11 8.5H7.5L10 0H6.5Z" fill="#c6ff2c"/></svg>
+      <span style={{ color: '#aaa', fontSize: 14 }}>Загрузка...</span>
+    </div>
+  );
+
+  if (authError) return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', gap: 16, background: '#0f1117', color: '#fff', padding: '0 24px', textAlign: 'center' }}>
+      <svg width="40" height="52" viewBox="0 0 13 17" fill="none"><path d="M6.5 0L2 8.5H5.5L4 17 11 8.5H7.5L10 0H6.5Z" fill="#c6ff2c"/></svg>
+      <p style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Не удалось подключиться</p>
+      <p style={{ margin: 0, fontSize: 13, color: '#888' }}>Проверь интернет и попробуй снова</p>
+      <button onClick={() => window.location.reload()} style={{ marginTop: 8, padding: '12px 28px', background: '#c6ff2c', color: '#0f1117', border: 'none', borderRadius: 12, fontWeight: 700, fontSize: 15, cursor: 'pointer' }}>
+        Повторить
+      </button>
+    </div>
   );
 
   return (
