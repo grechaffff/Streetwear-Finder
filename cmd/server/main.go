@@ -95,6 +95,7 @@ func main() {
 	r.Use(chimiddleware.RequestID)
 	r.Use(middleware.CORS())
 
+	r.Head("/health", func(w http.ResponseWriter, r *http.Request) {})
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintln(w, `{"status":"ok"}`)
 	})
