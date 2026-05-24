@@ -38,7 +38,8 @@ confidence < 50? → Claude Style Fallback: передаёт visual details, г�
 | База данных | PostgreSQL 16 |
 | Кэш | Redis 7 |
 | Хранение фото | MinIO (S3-совместимый) |
-| Веб-сервер | Nginx |
+| Веб-сервер | Nginx 1.26 |
+| CDN / Proxy | Cloudflare (Universal SSL + Origin Cert) |
 | Инфраструктура | Docker Compose |
 
 ---
@@ -85,17 +86,26 @@ StreetFinder/
 │   │   ├── App.jsx
 │   │   └── components/             # Hero, Features, HowItWorks, FAQ, Footer, Marquee
 │   ├── public/
-│   │   ├── sitemap.xml             # Карта сайта для Google
+│   │   ├── sitemap.xml             # Карта сайта (5 URL: /, /about, /privacy, /terms, /contact)
 │   │   ├── robots.txt              # Директивы для поисковых ботов
+│   │   ├── manifest.json           # PWA manifest (apple/android signals)
+│   │   ├── legal.css               # Общие стили legal-страниц
+│   │   ├── about.html              # /about — о сервисе, технологии
+│   │   ├── privacy.html            # /privacy — политика конфиденциальности
+│   │   ├── terms.html              # /terms — условия использования
+│   │   ├── contact.html            # /contact — email и Telegram-контакты
 │   │   └── google5be37ae91ae2eb00.html  # Google Search Console верификация
-│   └── index.html                  # SEO: title, description, OG, structured data
+│   └── index.html                  # SEO + Organization + WebApplication JSON-LD
+├── certs/                          # CF Origin Certificate (gitignored)
+│   ├── cf-origin.pem               # 15-летний cert от Cloudflare для origin
+│   └── cf-origin.key               # Private key (chmod 600)
 ├── migrations/
 │   ├── 001_users.sql
 │   ├── 002_queries.sql
 │   └── 003_brands.sql
 ├── Dockerfile                      # Multi-stage build Go приложения
 ├── docker-compose.yml              # Все сервисы для продакшна
-├── nginx.conf                      # Статика лендинга + proxy на Go + MinIO
+├── nginx.conf                      # CF-whitelist + security headers + статика + proxy
 ├── IMPROVEMENTS.md                 # Дорожная карта улучшений (P0–P3)
 └── .env.example                    # Шаблон переменных окружения
 ```
@@ -165,28 +175,34 @@ cd landing && npm install && npm run dev
 - Ubuntu 22.04 / 24.04
 - Docker + Docker Compose
 - 2 vCPU / 4 GB RAM / 60 GB SSD
-- Домен с SSL (Let's Encrypt)
+- Домен на Cloudflare (DNS + proxy)
+- CF Origin Certificate (15 лет, бесплатно из CF dashboard)
 
 ### Деплой новой версии
 
 ```bash
-# На сервере (/opt/streetfinder)
-cd /opt/streetfinder && git pull origin main && cd landing && npm run build
-cd /opt/streetfinder && docker compose restart nginx
+cd /opt/streetfinder
+git pull origin main
+docker compose restart nginx          # nginx-only изменения
+docker compose up -d --build app      # если менялся Go-код или web/
 ```
 
-Если менялся Go-бэкенд:
-
-```bash
-cd /opt/streetfinder && docker compose up -d --build app
-```
+`landing/dist` коммитится в git (билд лендинга делается локально, нужен Node).
+`web/dist` собирается внутри Dockerfile, билд локально не нужен.
 
 ### Первый запуск
 
 ```bash
 ssh root@YOUR_SERVER_IP
 cd /opt/streetfinder
-cp .env.example .env  # заполнить
+cp .env.example .env  # заполнить TELEGRAM_APP_URL=https://streetwearfinder.org/app
+
+# Положить CF Origin Certificate
+mkdir -p certs
+nano certs/cf-origin.pem    # вставить блок Origin Certificate из CF dashboard
+nano certs/cf-origin.key    # вставить Private Key (показывается ОДИН раз!)
+chmod 600 certs/cf-origin.key
+
 docker compose up -d --build
 ```
 
@@ -194,7 +210,8 @@ docker compose up -d --build
 
 ```bash
 docker compose ps
-curl http://localhost/health
+curl -k --resolve streetwearfinder.org:443:127.0.0.1 https://streetwearfinder.org/health
+# Должен вернуть {"status":"ok"}
 ```
 
 ---
@@ -299,15 +316,81 @@ curl http://localhost:8080/api/v1/image/$QUERY_ID/result \
 
 ---
 
+## Инфраструктура и безопасность
+
+### Cloudflare как фронт-прокси
+
+Весь публичный трафик идёт через Cloudflare:
+
+```
+Пользователь → CF edge → nginx (origin) → app (Go) / minio / landing
+                       ↑
+              CF Origin Cert (15 лет)
+```
+
+**Что даёт:**
+- Origin IP полностью скрыт от внешнего мира (включая reputation-системы Apple/Google)
+- Cloudflare Universal SSL (wildcard cert на `*.streetwearfinder.org`)
+- DDoS protection (базовый бесплатный уровень)
+- HTTP/3 + Brotli + автоматический HTTPS
+
+**CF settings:**
+- SSL/TLS mode: **Full (strict)** — end-to-end шифрование
+- Rocket Loader: **off** (ломает порядок Telegram WebApp SDK)
+- Bot Fight Mode: **off** (блокирует UptimeRobot и Telegram WebView на iOS)
+
+### Origin IP lockdown
+
+`nginx.conf` принимает HTTPS только с Cloudflare IP-диапазонов:
+
+```nginx
+allow 173.245.48.0/20;
+allow 103.21.244.0/22;
+# ... все CF IPv4/IPv6 префиксы
+deny all;
+```
+
+Прямой заход на origin IP → **HTTP 403**. Это закрывает основной вектор от reputation-систем, которые могли бы оценивать origin отдельно от CF.
+
+`real_ip_header CF-Connecting-IP` восстанавливает настоящий IP клиента в логах и для rate-limit.
+
+### Security headers
+
+```
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+Permissions-Policy: camera=(self), microphone=(), geolocation=()
+Cross-Origin-Opener-Policy: same-origin-allow-popups
+```
+
+### Защита от Apple Safe Browsing блокировок
+
+Сервис распознавания стритвир-брендов попадает в категорию повышенного риска (counterfeit-detection эвристики). Чтобы избежать ложных срабатываний:
+
+| Слой | Реализация |
+|------|-----------|
+| Domain reputation | Чистый `.org` без истории на проблемных IP |
+| IP reputation | CF проксирование — Apple не видит origin |
+| Legitimacy signals | Privacy/Terms/About/Contact страницы, реальный email |
+| App signals | PWA manifest, apple-touch-icon, theme-color meta |
+| Schema | JSON-LD Organization + WebApplication + contactPoint |
+| Trust indicators | HSTS, security headers, valid TLS chain |
+| Monitoring | Google Search Console alerts, UptimeRobot |
+
+### Email через Cloudflare Email Routing
+
+`support@streetwearfinder.org` форвардится на личный gmail через CF Email Routing (бесплатно). MX/SPF/DKIM прописываются автоматически.
+
 ## SEO и индексация
 
-Лендинг оптимизирован для поиска по запросам типа «сфоткай вещь узнай бренд»:
+Лендинг + 4 legal-страницы оптимизированы для поисковых систем:
 
-- `<title>` и `<h1>` содержат целевую фразу
-- `sitemap.xml` — зарегистрирован в Google Search Console
-- `robots.txt` — открыт для индексации
-- Structured Data (Schema.org `WebApplication`)
-- Open Graph для шеринга в соцсетях
+- `<title>` и `<h1>` содержат целевые фразы (Russian streetwear queries)
+- `sitemap.xml` — 5 URL, зарегистрирован в Google Search Console
+- `robots.txt` — открыт для всех краулеров (CF Managed Bot Rules блокируют GPTBot/CCBot)
+- JSON-LD Schema.org: `Organization` + `WebApplication` + `contactPoint`
+- Open Graph + Twitter Card meta для шеринга
 
 ---
 
@@ -334,6 +417,8 @@ S3_USE_SSL=false
 
 # Telegram Bot (получить у @BotFather)
 TELEGRAM_BOT_TOKEN=your_bot_token
+TELEGRAM_APP_URL=https://streetwearfinder.org/app
+TELEGRAM_WEBHOOK_URL=https://streetwearfinder.org/api/v1/bot/webhook
 
 # OpenRouter API (openrouter.ai)
 CLAUDE_API_KEY=sk-or-v1-...
@@ -390,8 +475,13 @@ make tidy     # go mod tidy
 - [x] **Этап 2** — Vision API: Claude CoT, обработка изображений, MinIO, style fallback
 - [x] **Этап 3** — Лендинг: SEO, sitemap, robots.txt, Google Search Console, OG-теги
 - [x] **Этап 4** — Инфраструктура: HTTPS, домен, деплой через Docker Compose
-- [ ] **Этап 5** — Полировка: HEIC-поддержка, мониторинг (UptimeRobot), кнопка шеринга
-- [ ] **Этап 6** — Бета-запуск: реальные пользователи, аналитика, оптимизация промптов
+- [x] **Этап 5** — Мониторинг: UptimeRobot на `/health`, фикс iOS Mini App (`defer` на TG SDK)
+- [x] **Этап 6** — Миграция на `.org` + Cloudflare: hard-cut с зафлаженного `.online`,
+                  CF Universal SSL, Origin Cert, origin IP lockdown через nginx allow/deny
+- [x] **Этап 7** — Legal pages: Privacy/Terms/About/Contact, PWA manifest,
+                  apple-touch-icons, JSON-LD Organization, security headers
+- [ ] **Этап 8** — Контент-маркетинг: блог-секция, FAQ schema, статья на VC.ru/Habr
+- [ ] **Этап 9** — Бета-запуск: реальные пользователи, аналитика, оптимизация промптов
 
 ---
 
