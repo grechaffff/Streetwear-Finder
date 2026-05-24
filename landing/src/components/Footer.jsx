@@ -2,6 +2,7 @@ import React from "react";
 import "./Footer.css";
 
 const TG_URL = "https://t.me/streetwearfinder_bot";
+const SUPPORT_EMAIL = "support@streetwearfinder.org";
 
 export default function Footer() {
   return (
@@ -20,12 +21,22 @@ export default function Footer() {
             </div>
           </a>
           <p className="footer__tagline">Узнай бренд по фото — найди, где купить.</p>
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="footer__email">{SUPPORT_EMAIL}</a>
         </div>
 
         <nav className="footer__nav">
+          <span className="footer__nav-title">Сервис</span>
           <a href="#how">Как работает</a>
           <a href="#features">Возможности</a>
           <a href="#faq">FAQ</a>
+        </nav>
+
+        <nav className="footer__nav">
+          <span className="footer__nav-title">Документы</span>
+          <a href="/about">О сервисе</a>
+          <a href="/privacy">Конфиденциальность</a>
+          <a href="/terms">Условия</a>
+          <a href="/contact">Контакты</a>
         </nav>
 
         <a href={TG_URL} className="footer__cta btn-green" target="_blank" rel="noreferrer">

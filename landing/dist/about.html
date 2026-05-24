@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>О сервисе — Streetwear Finder</title>
+  <meta name="description" content="Streetwear Finder — Telegram Mini App для распознавания брендов стритвир-одежды по фотографии с помощью AI." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://streetwearfinder.org/about" />
+  <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/legal.css" />
+</head>
+<body>
+  <div class="legal-wrap">
+    <nav class="legal-nav">
+      <a href="/" class="legal-logo">
+        <svg width="13" height="17" viewBox="0 0 13 17" fill="none"><path d="M6.5 0L2 8.5H5.5L4 17 11 8.5H7.5L10 0H6.5Z" fill="#c6ff2c"/></svg>
+        Streetwear Finder
+      </a>
+      <a href="/" class="legal-back">← На главную</a>
+    </nav>
+
+    <span class="legal-eyebrow">О проекте</span>
+    <h1>Streetwear Finder</h1>
+    <p class="legal-date">Telegram Mini App для тех, кто любит вещи</p>
+
+    <h2>Что мы делаем</h2>
+    <p>Streetwear Finder — это бесплатный сервис, который помогает быстро узнать бренд и название предмета одежды по фотографии. Достаточно сфотографировать кепку, куртку, кроссовки или худи — и за 15-20 секунд AI определит производителя, категорию и подскажет, где можно купить похожее.</p>
+
+    <h2>Как это работает</h2>
+    <p>Под капотом — современная мультимодальная нейросеть, обученная на тысячах изображений streetwear-брендов. Алгоритм анализирует логотип, силуэт, фактуру, цвет и характерные конструктивные элементы. Дополнительно сервис подбирает похожие модели и формирует поисковые запросы для ресейл-площадок.</p>
+
+    <p>Ключевые шаги обработки:</p>
+    <ul>
+      <li>предобработка фото (ресайз, увеличение резкости, нормализация);</li>
+      <li>анализ изображения через AI vision-модель;</li>
+      <li>сопоставление с базой брендов и категорий;</li>
+      <li>формирование результата с уровнем уверенности.</li>
+    </ul>
+
+    <h2>Зачем это нужно</h2>
+    <p>Streetwear-сцена огромная — Nike, Adidas, Supreme, Stüssy, The North Face, Carhartt, Stone Island, Off-White, и сотни менее известных, но не менее интересных брендов. Найти конкретную вещь, увидев её на фото или у друга, бывает сложно: моделей десятки тысяч, обозначения путают, а у ресейлов своя система имён.</p>
+
+    <p>Наша задача — за один клик дать вам:</p>
+    <ul>
+      <li><strong>имя бренда и категорию</strong> — с какой долей уверенности;</li>
+      <li><strong>прямые ссылки на маркетплейсы</strong> — где искать вещь сейчас;</li>
+      <li><strong>похожие модели</strong> — если конкретный экземпляр недоступен.</li>
+    </ul>
+
+    <h2>Что мы поддерживаем</h2>
+    <ul>
+      <li>500+ брендов стритвир-сцены и спортивной одежды;</li>
+      <li>интеграцию с ресейл-площадками: Grailed, StockX, GOAT, Poizon, Vinted, Depop;</li>
+      <li>классические маркетплейсы: Farfetch, Lamoda, и др.;</li>
+      <li>15 бесплатных запросов в день;</li>
+      <li>историю ваших поисков прямо внутри Mini App.</li>
+    </ul>
+
+    <h2>Технологии</h2>
+    <p>Сервис построен на современном open-source стеке:</p>
+    <ul>
+      <li><strong>Backend</strong>: Go (Chi router), PostgreSQL, Redis;</li>
+      <li><strong>Frontend</strong>: React 18 + Vite;</li>
+      <li><strong>AI</strong>: vision-модели через OpenRouter API;</li>
+      <li><strong>Хранилище</strong>: MinIO (S3-совместимое);</li>
+      <li><strong>Защита</strong>: Cloudflare с end-to-end TLS;</li>
+      <li><strong>Платформа</strong>: Telegram Mini App SDK.</li>
+    </ul>
+
+    <h2>Бесплатно и без рекламы</h2>
+    <p>Сервис полностью бесплатный, не показывает рекламу и не продаёт данные пользователей. Партнёрских ссылок на маркетплейсах нет — переходы ведут на обычные поисковые страницы.</p>
+
+    <h2>Связь с нами</h2>
+    <p>Идеи, баг-репорты, предложения по новым брендам — присылайте на <a href="mailto:support@streetwearfinder.org">support@streetwearfinder.org</a>.</p>
+
+    <p>Открыть Mini App: <a href="https://t.me/streetwearfinder_bot" target="_blank" rel="noopener">@streetwearfinder_bot</a></p>
+
+    <div class="legal-footer">
+      <span>© 2026 Streetwear Finder</span>
+      <div class="legal-footer-links">
+        <a href="/">Главная</a>
+        <a href="/privacy">Конфиденциальность</a>
+        <a href="/terms">Условия</a>
+        <a href="/contact">Контакты</a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -46,19 +46,40 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "WebApplication",
-      "name": "Streetwear Finder",
-      "url": "https://t.me/streetwearfinder_bot/app",
-      "description": "Telegram Mini App для распознавания брендов стритвир одежды по фотографии",
-      "applicationCategory": "LifestyleApplication",
-      "operatingSystem": "Telegram",
-      "inLanguage": "ru",
-      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "RUB" },
-      "featureList": ["Распознавание бренда по фото", "8+ маркетплейсов", "500+ брендов", "История запросов", "Без регистрации"]
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://streetwearfinder.org/#organization",
+          "name": "Streetwear Finder",
+          "url": "https://streetwearfinder.org",
+          "logo": "https://streetwearfinder.org/logo.png",
+          "email": "support@streetwearfinder.org",
+          "sameAs": ["https://t.me/streetwearfinder_bot"],
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "email": "support@streetwearfinder.org",
+            "contactType": "customer support",
+            "availableLanguage": ["Russian", "English"]
+          }
+        },
+        {
+          "@type": "WebApplication",
+          "@id": "https://streetwearfinder.org/#app",
+          "name": "Streetwear Finder",
+          "url": "https://t.me/streetwearfinder_bot/app",
+          "description": "Telegram Mini App для распознавания брендов стритвир одежды по фотографии",
+          "applicationCategory": "LifestyleApplication",
+          "operatingSystem": "Telegram",
+          "inLanguage": "ru",
+          "publisher": { "@id": "https://streetwearfinder.org/#organization" },
+          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "RUB" },
+          "featureList": ["Распознавание бренда по фото", "8+ маркетплейсов", "500+ брендов", "История запросов", "Без регистрации"]
+        }
+      ]
     }
     </script>
-    <script type="module" crossorigin src="/assets/index-B_Rb89m0.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-kIiNnqul.css">
+    <script type="module" crossorigin src="/assets/index-CVlYYS9T.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-e-4nmiCn.css">
   </head>
   <body>
     <div id="root"></div>

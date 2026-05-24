@@ -7,14 +7,22 @@
 /* Top row */
 .footer__top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 40px;
   padding-bottom: 48px;
   flex-wrap: wrap;
 }
 
-.footer__brand { display: flex; flex-direction: column; gap: 10px; }
+.footer__brand { display: flex; flex-direction: column; gap: 10px; max-width: 280px; }
+
+.footer__email {
+  font-size: 13px;
+  color: var(--text-2);
+  margin-top: 4px;
+  transition: color .15s;
+}
+.footer__email:hover { color: var(--accent); }
 
 .footer__logo {
   display: inline-flex;
@@ -45,8 +53,16 @@
 
 .footer__nav {
   display: flex;
-  gap: 28px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 12px;
+}
+.footer__nav-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin-bottom: 2px;
 }
 .footer__nav a {
   font-size: 14px;
