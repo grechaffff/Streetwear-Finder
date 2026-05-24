@@ -2,6 +2,10 @@
 .env
 .env.local
 
+# SSL/TLS — приватные ключи никогда в репо
+certs/*.pem
+certs/*.key
+
 # Go
 bin/
 *.exe

@@ -151,7 +151,7 @@ func (s *VisionService) callAPI(ctx context.Context, messages []orMessage) (stri
 	}
 	req.Header.Set("Authorization", "Bearer "+s.apiKey)
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("HTTP-Referer", "https://streetwearfinder.online")
+	req.Header.Set("HTTP-Referer", "https://streetwearfinder.org")
 	req.Header.Set("X-Title", "Streetwear Finder")
 
 	resp, err := s.client.Do(req)

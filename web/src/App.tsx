@@ -61,7 +61,7 @@ export default function App() {
 
   const shareResult = (brand: string, confidence: number) => {
     const text = `👕 Нашёл бренд ${brand} через Streetwear Finder!\nУверенность: ${confidence}%\n\nПопробуй сам 👇`;
-    const url = 'https://streetwearfinder.online';
+    const url = 'https://streetwearfinder.org';
     const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
     if (window.Telegram?.WebApp) {
       window.Telegram.WebApp.openTelegramLink(shareUrl);

@@ -2,7 +2,7 @@
 
 Telegram Mini App для распознавания стритвир-брендов по фотографиям. Пользователь загружает фото одежды — получает название бренда, уровень уверенности, поисковые запросы и ссылки на маркетплейсы.
 
-Лендинг: [streetwearfinder.com](https://streetwearfinder.com)  
+Лендинг: [streetwearfinder.org](https://streetwearfinder.org)  
 Mini App: [t.me/streetwearfinder_bot](https://t.me/streetwearfinder_bot)
 
 ---
@@ -80,7 +80,7 @@ StreetFinder/
 │   │   └── components/             # AppShell, CropScreen, ResultHero, Onboarding...
 │   ├── index.html                  # Telegram WebApp SDK подключён
 │   └── vite.config.js
-├── landing/                        # Публичный лендинг (streetwearfinder.com)
+├── landing/                        # Публичный лендинг (streetwearfinder.org)
 │   ├── src/
 │   │   ├── App.jsx
 │   │   └── components/             # Hero, Features, HowItWorks, FAQ, Footer, Marquee
