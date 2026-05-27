@@ -114,6 +114,25 @@ func (h *ImageHandler) runVision(queryID, userID int64, img *service.ProcessedIm
 		return
 	}
 
+	// Two-shot retry: пограничная уверенность (30 ≤ score < 60) — есть шанс,
+	// что первый проход упустил бирку/нашивку. Шлём второй запрос с промптом,
+	// сфокусированным на бренд-маркерах. Принимаем только если retry улучшил
+	// уверенность — иначе оставляем оригинал.
+	if result.ConfidenceScore >= 30 && result.ConfidenceScore < 60 {
+		log.Printf("query %d: borderline confidence (%d), running brand-focus retry", queryID, result.ConfidenceScore)
+		retry, err := h.vision.AnalyzeBrandFocus(ctx, img.Data, img.MIMEType)
+		if err != nil {
+			log.Printf("brand-focus retry query %d failed (non-fatal): %v", queryID, err)
+		} else if retry.ConfidenceScore > result.ConfidenceScore {
+			log.Printf("query %d: retry improved confidence %d -> %d, using retry result",
+				queryID, result.ConfidenceScore, retry.ConfidenceScore)
+			result = retry
+		} else {
+			log.Printf("query %d: retry confidence %d not better than %d, keeping original",
+				queryID, retry.ConfidenceScore, result.ConfidenceScore)
+		}
+	}
+
 	if result.ConfidenceScore < 50 {
 		log.Printf("query %d: low confidence (%d), running style fallback", queryID, result.ConfidenceScore)
 		sr, err := h.vision.AnalyzeStyle(ctx, result.Details)

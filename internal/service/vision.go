@@ -92,6 +92,64 @@ brand — латиница; market — USA/Japan/Korea/Europe/Russia/Global/Mass
   "market": "USA"
 }`
 
+// brandFocusPrompt — second-pass промпт для пограничной уверенности (30 ≤ score < 60).
+// Первый проход не разглядел бренд, но и не сказал «точно unknown» — есть шанс
+// что детали (бирка, нашивка, фурнитура) были упущены. Этот промпт явно
+// фокусирует модель на бренд-маркерах. Сохраняет тот же JSON-формат, чтобы
+// можно было заменить им исходный результат.
+var brandFocusPrompt = `Это ВТОРОЙ проход анализа. Первый проход не определил бренд с уверенностью.
+
+ЗАДАЧА: внимательно изучи фото ИМЕННО на предмет бренд-маркеров, которые могли быть упущены.
+
+ИЩИ ПО ПРИОРИТЕТУ:
+1. Бирка на вороте (внутри): прочитай текст на тканой этикетке
+2. Навесная бирка / ярлык: производитель, состав, артикул
+3. Нашивка / патч на рукаве, груди, спине (даже мелкая)
+4. Шелкография / вышивка лого (контур логотипа)
+5. Резиновый или металлический патч/лейбл
+6. Уникальная фурнитура: YKK молнии, фирменные кнопки, шнурки с лого
+7. Подкладка с принтом / логотипом (если видна)
+8. Характерные конструктивные детали:
+   - Carhartt: тройная строчка, контрастная подкладка
+   - Stone Island: компас на рукаве, бадж
+   - C.P. Company: goggle hood
+   - BAPE: shark face, камуфляж APE
+   - Stüssy: script шрифт, double S
+   - Supreme: красный box logo
+   - Palace: triangle ferg
+   - The North Face: половинный купол
+   - Nike: swoosh, tech-fleece структура
+   - Adidas: три полоски, trefoil
+   - Patagonia: горный лого
+   - Arc'teryx: археоптерикс
+
+ЕСЛИ ПРИ ВНИМАТЕЛЬНОМ ОСМОТРЕ БРЕНД НЕ НАЙДЁН — оставь brand = "unknown" и
+confidence_score < 50. НЕ ВЫДУМЫВАЙ бренд, лучше честный unknown чем неверная догадка.
+
+ЕСЛИ НАЙДЁН — поставь confidence_score соответственно (70-89 если видны
+детали, 90+ если читается бирка/логотип).
+
+Верни ТОТ ЖЕ JSON-формат что в первом анализе:
+{
+  "brand": "название или unknown",
+  "brand_confidence": "high/medium/low",
+  "confidence_score": 75,
+  "category": "...",
+  "color": "...",
+  "style": "...",
+  "gender_hint": "...",
+  "season_hint": "...",
+  "details": "что было дополнительно замечено при втором проходе",
+  "brand_queries": ["EN query 1", "EN query 2"],
+  "style_queries_ru": ["RU запрос 1", "RU запрос 2", "RU запрос 3"],
+  "price_original_rub": "MIN-MAX",
+  "price_dupe_rub": "MIN-MAX",
+  "shops_original": ["Poizon", "Brandshop"],
+  "shops_dupe": ["Wildberries", "Ozon", "Avito"],
+  "similar_brands": ["..."],
+  "market": "..."
+}`
+
 // stylePrompt — fallback когда confidence_score < 50.
 // Бренд не определён, фокус на RU-запросах под WB/Ozon.
 var stylePrompt = `Бренд не определён. Дай RU-запросы для WB/Ozon/Avito по визуалу. Только JSON:
@@ -200,6 +258,17 @@ func (s *VisionService) callAPI(ctx context.Context, messages []orMessage) (stri
 
 // Analyze sends a single request with prompt caching on the text part.
 func (s *VisionService) Analyze(ctx context.Context, imageData []byte, mimeType string) (*model.VisionResult, error) {
+	return s.analyzeWithPrompt(ctx, imageData, mimeType, visionPrompt)
+}
+
+// AnalyzeBrandFocus — второй проход для пограничной уверенности. Использует
+// промпт, явно фокусирующий модель на бренд-маркерах (бирка, нашивка,
+// фурнитура). Возвращает тот же VisionResult, что и Analyze.
+func (s *VisionService) AnalyzeBrandFocus(ctx context.Context, imageData []byte, mimeType string) (*model.VisionResult, error) {
+	return s.analyzeWithPrompt(ctx, imageData, mimeType, brandFocusPrompt)
+}
+
+func (s *VisionService) analyzeWithPrompt(ctx context.Context, imageData []byte, mimeType, prompt string) (*model.VisionResult, error) {
 	if mimeType == "" {
 		mimeType = "image/jpeg"
 	}
@@ -214,7 +283,7 @@ func (s *VisionService) Analyze(ctx context.Context, imageData []byte, mimeType 
 				{Type: "image_url", ImageURL: &orImageURL{URL: dataURL}},
 				{
 					Type:         "text",
-					Text:         visionPrompt,
+					Text:         prompt,
 					CacheControl: &orCacheCtrl{Type: "ephemeral"},
 				},
 			},
