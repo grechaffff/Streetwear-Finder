@@ -14,14 +14,21 @@ import (
 )
 
 type AuthHandler struct {
-	users     *repository.UserRepository
-	rdb       *redis.Client
-	botToken  string
-	jwtSecret string
+	users      *repository.UserRepository
+	rdb        *redis.Client
+	botToken   string
+	jwtSecret  string
+	dailyLimit int // 0 = лимит отключён, фронт не показывает счётчик
 }
 
-func NewAuthHandler(users *repository.UserRepository, rdb *redis.Client, botToken, jwtSecret string) *AuthHandler {
-	return &AuthHandler{users: users, rdb: rdb, botToken: botToken, jwtSecret: jwtSecret}
+func NewAuthHandler(users *repository.UserRepository, rdb *redis.Client, botToken, jwtSecret string, dailyLimit int) *AuthHandler {
+	return &AuthHandler{
+		users:      users,
+		rdb:        rdb,
+		botToken:   botToken,
+		jwtSecret:  jwtSecret,
+		dailyLimit: dailyLimit,
+	}
 }
 
 func (h *AuthHandler) todayCount(userID int64) int {
@@ -35,8 +42,9 @@ type telegramAuthRequest struct {
 }
 
 type authResponse struct {
-	Token string `json:"token"`
-	User  any    `json:"user"`
+	Token            string `json:"token"`
+	User             any    `json:"user"`
+	DailyQueryLimit  int    `json:"daily_query_limit"` // 0 = лимит отключён
 }
 
 // DevAuth — токен без Telegram, только когда BOT_TOKEN == "test_token"
@@ -64,7 +72,7 @@ func (h *AuthHandler) DevAuth(w http.ResponseWriter, r *http.Request) {
 
 	user.QueriesToday = h.todayCount(user.ID)
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(authResponse{Token: signed, User: user})
+	json.NewEncoder(w).Encode(authResponse{Token: signed, User: user, DailyQueryLimit: h.dailyLimit})
 }
 
 func (h *AuthHandler) TelegramAuth(w http.ResponseWriter, r *http.Request) {
@@ -102,5 +110,5 @@ func (h *AuthHandler) TelegramAuth(w http.ResponseWriter, r *http.Request) {
 
 	user.QueriesToday = h.todayCount(user.ID)
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(authResponse{Token: signed, User: user})
+	json.NewEncoder(w).Encode(authResponse{Token: signed, User: user, DailyQueryLimit: h.dailyLimit})
 }

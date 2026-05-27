@@ -63,6 +63,7 @@ export default function App() {
   const [authError, setAuthError] = useState(false);
   const [fromHistory, setFromHistory] = useState(false);
   const [queriesUsed, setQueriesUsed] = useState(0);
+  const [dailyLimit, setDailyLimit] = useState(0); // приходит с /auth ответа
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [selectedQuery, setSelectedQuery] = useState<string>('');
@@ -139,10 +140,15 @@ export default function App() {
       setAuthError(true);
     }, 10000);
 
-    const applyAuth = ({ token, user }: { token: string; user: { queries_today: number } }) => {
+    const applyAuth = (resp: {
+      token: string;
+      user: { queries_today: number };
+      daily_query_limit?: number;
+    }) => {
       clearTimeout(timeout);
-      setToken(token);
-      setQueriesUsed(user.queries_today ?? 0);
+      setToken(resp.token);
+      setQueriesUsed(resp.user.queries_today ?? 0);
+      setDailyLimit(resp.daily_query_limit ?? 0);
       setAuthLoading(false);
     };
 
@@ -335,6 +341,7 @@ export default function App() {
         onGalleryPick={() => galleryInputRef.current?.click()}
         onCameraPick={() => cameraInputRef.current?.click()}
         queriesUsed={queriesUsed}
+        dailyLimit={dailyLimit}
       />
 
       <section className="feature-grid">

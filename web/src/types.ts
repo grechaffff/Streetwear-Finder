@@ -70,6 +70,7 @@ export interface ApiUser {
 export interface ApiAuthResponse {
   token: string;
   user: ApiUser;
+  daily_query_limit: number; // 0 = лимит отключён; UI не показывает счётчик
 }
 
 export interface ApiVisionResult {
