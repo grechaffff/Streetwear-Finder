@@ -1,6 +1,10 @@
 # Env (секреты — никогда не коммитить)
 .env
 .env.local
+.env.*.local
+web/.env
+web/.env.local
+web/.env.*.local
 
 # SSL/TLS — приватные ключи никогда в репо
 certs/*.pem
