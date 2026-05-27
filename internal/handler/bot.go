@@ -156,9 +156,49 @@ func (h *BotHandler) sendStats(chatID int64) {
 	mins := int(uptime.Minutes()) % 60
 	uptimeStr := fmt.Sprintf("%dд %dч %dм", days, hours, mins)
 
+	// ─── Качество распознавания за 7 дней ───
+	totalFb := s.FeedbackCorrect + s.FeedbackWrong + s.FeedbackUnknown
+	qualityBlock := "🎯 <b>Качество (7д)</b>\n  Пока без оценок\n"
+	if totalFb > 0 {
+		pct := func(n int) int { return n * 100 / totalFb }
+		qualityBlock = fmt.Sprintf(
+			"🎯 <b>Качество (7д)</b>\n"+
+				"  ✓ Верно: <b>%d</b> (%d%%)\n"+
+				"  ✗ Не то: <b>%d</b> (%d%%)\n"+
+				"  ? Не уверен: <b>%d</b> (%d%%)\n",
+			s.FeedbackCorrect, pct(s.FeedbackCorrect),
+			s.FeedbackWrong, pct(s.FeedbackWrong),
+			s.FeedbackUnknown, pct(s.FeedbackUnknown),
+		)
+	}
+
+	// ─── Куда уходят: топ магазинов ───
+	shopsBlock := ""
+	if len(s.TopShops) > 0 {
+		shopsBlock = "\n🛒 <b>Топ магазинов (7д)</b>\n"
+		for _, sh := range s.TopShops {
+			shopsBlock += fmt.Sprintf("  %s: <b>%d</b>\n", sh.Shop, sh.Clicks)
+		}
+	}
+
+	// ─── Что юзеры дописывают как реальный бренд ───
+	wrongBrandsBlock := ""
+	if len(s.TopWrongBrands) > 0 {
+		wrongBrandsBlock = "\n🏷 <b>Где мы промахиваемся (7д)</b>\n"
+		for _, bs := range s.TopWrongBrands {
+			wrongBrandsBlock += fmt.Sprintf("  %s × <b>%d</b>\n", bs.Brand, bs.Count)
+		}
+	}
+
+	// ─── Виральность ───
+	viralBlock := ""
+	if s.ShareClicks7d > 0 {
+		viralBlock = fmt.Sprintf("\n📤 <b>Шерили в TG (7д):</b> <b>%d</b> раз\n", s.ShareClicks7d)
+	}
+
 	sourcesText := ""
 	if len(s.Sources) > 0 {
-		sourcesText = "\n\n📱 <b>Источники</b>\n"
+		sourcesText = "\n📱 <b>Источники</b>\n"
 		for _, ss := range s.Sources {
 			sourcesText += fmt.Sprintf("  %s: <b>%d</b>\n", ss.Source, ss.Count)
 		}
@@ -174,11 +214,16 @@ func (h *BotHandler) sendStats(chatID int64) {
 			"  Всего: <b>%d</b>\n"+
 			"  Сегодня: <b>%d</b>\n"+
 			"  Вчера: <b>%d</b>\n\n"+
-			"⚙️ <b>Система</b>\n"+
-			"  Uptime: <b>%s</b>%s",
+			"%s"+ // качество
+			"%s"+ // магазины
+			"%s"+ // wrong brands
+			"%s"+ // виральность
+			"%s"+ // источники
+			"\n⚙️ <b>Система</b>\n  Uptime: <b>%s</b>",
 		s.UsersTotal, s.UsersToday, s.UsersWeek,
 		s.QueriesTotal, s.QueriesToday, s.QueriesYest,
-		uptimeStr, sourcesText,
+		qualityBlock, shopsBlock, wrongBrandsBlock, viralBlock, sourcesText,
+		uptimeStr,
 	)
 
 	h.sendMessage(chatID, text)
