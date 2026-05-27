@@ -135,6 +135,33 @@ const MARKETPLACE_TYPES: Record<string, StoreLink['type']> = {
   'Farfetch': 'Маркетплейс',
 };
 
+function formatRubRange(raw?: string): string {
+  if (!raw) return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (trimmed.endsWith('₽') || /руб/i.test(trimmed)) return trimmed;
+  return `${trimmed} ₽`;
+}
+
+function buildStores(
+  names: string[],
+  price: string,
+  query: string,
+): StoreLink[] {
+  return names.map((name, i) => {
+    const urlFn = MARKETPLACE_URLS[name] ?? ((q: string) =>
+      `https://www.google.com/search?q=${encodeURIComponent(q + ' ' + name)}`);
+    return {
+      id: `${name}-${i}`,
+      name,
+      type: MARKETPLACE_TYPES[name] ?? 'Маркетплейс',
+      price,
+      label: 'Найти',
+      url: urlFn(query),
+    };
+  });
+}
+
 export function mapApiQueryToResult(query: ApiQuery): DetectionResult {
   const r = query.result as ApiVisionResult;
 
@@ -153,23 +180,29 @@ export function mapApiQueryToResult(query: ApiQuery): DetectionResult {
     note: '',
   }));
 
-  const searchQuery =
-    r?.search_query && r.search_query !== 'unknown'
-      ? r.search_query
-      : r?.search_queries?.[0] || '';
+  // ─── Dual-segment: разделяем магазины по двум дорожкам ─────────────────
+  const brandQueries = r?.brand_queries ?? [];
+  const styleQueriesRU = r?.style_queries_ru ?? [];
+  const priceOriginal = formatRubRange(r?.price_original_rub) || r?.estimated_price_range || '';
+  const priceDupe = formatRubRange(r?.price_dupe_rub);
 
-  const stores: StoreLink[] = (r?.best_marketplaces ?? []).map((name, i) => {
-    const urlFn = MARKETPLACE_URLS[name] ?? ((q: string) =>
-      `https://www.google.com/search?q=${encodeURIComponent(q + ' ' + name)}`);
-    return {
-      id: String(i),
-      name,
-      type: MARKETPLACE_TYPES[name] ?? 'Маркетплейс',
-      price: r?.estimated_price_range || '',
-      label: 'Найти',
-      url: urlFn(searchQuery),
-    };
-  });
+  // Первый английский запрос для оригинал-площадок, первый русский — для WB/Ozon.
+  const brandQ = brandQueries[0] || r?.search_query || r?.search_queries?.[0] || '';
+  const styleQ = styleQueriesRU[0] || '';
+
+  // Источники списков магазинов: новые поля > legacy best_marketplaces (для истории).
+  const shopsOriginal = r?.shops_original
+    ?? (r?.best_marketplaces ?? []).filter((m) =>
+      ['Poizon', 'Brandshop', 'Sneakerhead', 'Lamoda', 'Farfetch', 'Grailed', 'StockX', 'GOAT'].includes(m));
+  const shopsDupe = r?.shops_dupe
+    ?? (r?.best_marketplaces ?? []).filter((m) =>
+      ['Wildberries', 'Ozon', 'Avito'].includes(m));
+
+  const originalStores = buildStores(shopsOriginal, priceOriginal, brandQ);
+  const dupeStores = buildStores(shopsDupe, priceDupe, styleQ || brandQ);
+
+  // Все запросы для legacy-чипов (старый UI ещё их рисует).
+  const allQueries = Array.from(new Set([...styleQueriesRU, ...brandQueries, ...(r?.search_queries ?? [])]));
 
   return {
     brand: r?.brand || 'Неизвестный бренд',
@@ -177,8 +210,16 @@ export function mapApiQueryToResult(query: ApiQuery): DetectionResult {
     category: [r?.style, r?.market].filter(Boolean).join(' · ') || '',
     confidence: confidenceScore,
     note: r?.details || '',
-    stores,
-    searchQueries: r?.search_queries ?? [],
+    // Legacy combined fields (нужны, если где-то ещё читаются)
+    stores: [...originalStores, ...dupeStores],
+    searchQueries: allQueries,
+    // Новые dual-segment поля
+    originalStores,
+    dupeStores,
+    brandQueries,
+    styleQueriesRU,
+    priceOriginal,
+    priceDupe,
     similarItems: (query.similar_items ?? []).map((item) => ({
       id: item.id,
       brand: item.brand,

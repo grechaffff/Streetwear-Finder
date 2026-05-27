@@ -1,12 +1,19 @@
 import type { StoreLink } from '../types';
+import { openExternal, hapticLight } from '../lib/tg';
 
 interface StoreCardProps {
   store: StoreLink;
 }
 
 export function StoreCard({ store }: StoreCardProps) {
+  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    hapticLight();
+    openExternal(store.url);
+  };
+
   return (
-    <a className="store-card" href={store.url} target="_blank" rel="noreferrer">
+    <a className="store-card" href={store.url} onClick={handleClick} rel="noreferrer">
       <div className="store-meta">
         <span className="store-type">{store.type}</span>
         <span className="store-label">{store.label}</span>
@@ -16,7 +23,7 @@ export function StoreCard({ store }: StoreCardProps) {
           <h3>{store.name}</h3>
           <p>Открыть предложение</p>
         </div>
-        <strong>{store.price}</strong>
+        {store.price && <strong>{store.price}</strong>}
       </div>
     </a>
   );

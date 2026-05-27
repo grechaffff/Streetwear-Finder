@@ -18,9 +18,9 @@ import {
   deleteHistoryItem,
   setToken,
   RateLimitError,
-  MARKETPLACE_URLS,
 } from './api/client';
-import type { ApiQuery, DetectionResult, Screen, StoreLink } from './types';
+import { hapticLight, hapticSuccess, shareToTelegram } from './lib/tg';
+import type { ApiQuery, DetectionResult, Screen } from './types';
 
 declare global {
   interface Window {
@@ -30,6 +30,11 @@ declare global {
         ready(): void;
         expand(): void;
         openTelegramLink(url: string): void;
+        openLink?(url: string, opts?: { try_instant_view?: boolean }): void;
+        HapticFeedback?: {
+          impactOccurred?(style: 'light' | 'medium' | 'heavy' | 'rigid' | 'soft'): void;
+          notificationOccurred?(type: 'error' | 'success' | 'warning'): void;
+        };
       };
     };
   }
@@ -59,15 +64,14 @@ export default function App() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [selectedQuery, setSelectedQuery] = useState<string>('');
 
-  const shareResult = (brand: string, confidence: number) => {
-    const text = `👕 Нашёл бренд ${brand} через Streetwear Finder!\nУверенность: ${confidence}%\n\nПопробуй сам 👇`;
-    const url = 'https://streetwearfinder.org';
-    const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
-    if (window.Telegram?.WebApp) {
-      window.Telegram.WebApp.openTelegramLink(shareUrl);
-    } else {
-      window.open(shareUrl, '_blank');
-    }
+  const shareResult = (brand: string, category: string, confidence: number) => {
+    hapticLight();
+    const itemName = category ? `${brand} (${category})` : brand;
+    const text =
+      brand && brand !== 'unknown' && brand !== 'Неизвестный бренд'
+        ? `🔍 Нашёл ${itemName} через @streetwearfinder_bot\nУверенность: ${confidence}%\n\nЗакинь фото — и узнаешь любой бренд по картинке 👇`
+        : `🔍 Кидаю фото в @streetwearfinder_bot — он находит бренд и где купить.\nПопробуй сам 👇`;
+    shareToTelegram('https://t.me/streetwearfinder_bot', text);
   };
 
   const showToast = (msg: string) => {
@@ -77,21 +81,12 @@ export default function App() {
 
   const copySearchQuery = (query: string) => {
     setSelectedQuery(query);
+    hapticLight();
     navigator.clipboard.writeText(query).then(() => {
       setCopied(true);
       showToast('Скопировано в буфер');
       setTimeout(() => setCopied(false), 2000);
     });
-  };
-
-  const storesWithQuery = (stores: StoreLink[]): StoreLink[] => {
-    const q = selectedQuery;
-    if (!q) return stores;
-    return stores.map((s) => ({
-      ...s,
-      url: (MARKETPLACE_URLS[s.name] ?? ((query: string) =>
-        `https://www.google.com/search?q=${encodeURIComponent(query + ' ' + s.name)}`))(q),
-    }));
   };
 
   // dev-only: переключатель сценария для превью без фото
@@ -213,6 +208,7 @@ export default function App() {
       setResult(mapped);
       setFromHistory(false);
       setQueriesUsed((n) => n + 1);
+      if (mapped.confidence >= 50) hapticSuccess();
       setScreen(mapped.confidence < 50 ? 'low-confidence' : 'result');
     } catch (err) {
       if (err instanceof RateLimitError) {
@@ -418,32 +414,50 @@ export default function App() {
         note={activeResult.note}
       />
 
-      {activeResult.stores.length > 0 && (
+      {activeResult.dupeStores.length > 0 && (
         <section className="stores-section">
           <div className="section-heading">
             <div>
-              <p className="eyebrow">Открыто сразу</p>
-              <h3>Где купить</h3>
+              <p className="eyebrow">Похожее дешевле</p>
+              <h3>На маркетплейсах РФ</h3>
             </div>
+            {activeResult.priceDupe && <span className="price-tag">≈ {activeResult.priceDupe}</span>}
           </div>
           <div className="stores-grid">
-            {storesWithQuery(activeResult.stores).map((store) => (
+            {activeResult.dupeStores.map((store) => (
               <StoreCard key={store.id} store={store} />
             ))}
           </div>
         </section>
       )}
 
-      {activeResult.searchQueries.length > 0 && (
+      {activeResult.originalStores.length > 0 && (
+        <section className="stores-section">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">Оригинал</p>
+              <h3>Через посредников и бутики</h3>
+            </div>
+            {activeResult.priceOriginal && <span className="price-tag">≈ {activeResult.priceOriginal}</span>}
+          </div>
+          <div className="stores-grid">
+            {activeResult.originalStores.map((store) => (
+              <StoreCard key={store.id} store={store} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {activeResult.styleQueriesRU.length > 0 && (
         <section className="search-queries-section">
           <div className="section-heading">
             <div>
-              <p className="eyebrow">Поиск на маркетплейсах</p>
-              <h3>Поисковые запросы</h3>
+              <p className="eyebrow">Свой поиск на WB/Ozon</p>
+              <h3>Готовые запросы</h3>
             </div>
           </div>
           <div className="search-chip-list">
-            {activeResult.searchQueries.map((q, i) => (
+            {activeResult.styleQueriesRU.map((q, i) => (
               <button
                 key={i}
                 type="button"
@@ -498,7 +512,7 @@ export default function App() {
         <button
           className="share-button"
           type="button"
-          onClick={() => shareResult(activeResult.brand, activeResult.confidence)}
+          onClick={() => shareResult(activeResult.brand, activeResult.itemTitle, activeResult.confidence)}
         >
           ✈️ Поделиться в Telegram
         </button>
@@ -527,32 +541,33 @@ export default function App() {
         </div>
       </section>
 
-      {activeResult.stores.length > 0 && (
+      {activeResult.dupeStores.length > 0 && (
         <section className="stores-section">
           <div className="section-heading">
             <div>
-              <p className="eyebrow">Похожий стиль</p>
-              <h3>Где искать</h3>
+              <p className="eyebrow">По стилю</p>
+              <h3>Похожее на WB / Ozon</h3>
             </div>
+            {activeResult.priceDupe && <span className="price-tag">≈ {activeResult.priceDupe}</span>}
           </div>
           <div className="stores-grid">
-            {storesWithQuery(activeResult.stores).map((store) => (
+            {activeResult.dupeStores.map((store) => (
               <StoreCard key={store.id} store={store} />
             ))}
           </div>
         </section>
       )}
 
-      {activeResult.searchQueries.length > 0 && (
+      {activeResult.styleQueriesRU.length > 0 && (
         <section className="search-queries-section">
           <div className="section-heading">
             <div>
               <p className="eyebrow">Поиск похожего стиля</p>
-              <h3>Поисковые запросы</h3>
+              <h3>Готовые запросы</h3>
             </div>
           </div>
           <div className="search-chip-list">
-            {activeResult.searchQueries.map((q, i) => (
+            {activeResult.styleQueriesRU.map((q, i) => (
               <button
                 key={i}
                 type="button"

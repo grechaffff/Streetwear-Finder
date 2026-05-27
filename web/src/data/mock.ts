@@ -1,44 +1,38 @@
 import type { DetectionResult } from '../types';
 
+const mockDupeStores = [
+  { id: 'wb', name: 'Wildberries', type: 'Маркетплейс' as const, price: '1 800 ₽', label: 'Найти', url: '#' },
+  { id: 'oz', name: 'Ozon', type: 'Маркетплейс' as const, price: '1 800 ₽', label: 'Найти', url: '#' },
+  { id: 'av', name: 'Avito', type: 'Ресейл' as const, price: '1 800 ₽', label: 'Найти', url: '#' },
+];
+
+const mockOriginalStores = [
+  { id: 'pz', name: 'Poizon', type: 'Маркетплейс' as const, price: '8 500 ₽', label: 'Найти', url: '#' },
+  { id: 'bs', name: 'Brandshop', type: 'Маркетплейс' as const, price: '8 500 ₽', label: 'Найти', url: '#' },
+];
+
 export const mockResult: DetectionResult = {
   brand: 'Stüssy',
   itemTitle: 'Nylon shell jacket',
   category: 'Ветровка',
   confidence: 82,
   note: 'Схожесть по силуэту, посадке и контрастной графике на груди.',
-  stores: [
-    {
-      id: 's1',
-      name: 'Lamoda',
-      type: 'Маркетплейс',
-      price: '12 990 ₽',
-      label: 'Похожий товар',
-      url: '#',
-    },
-    {
-      id: 's2',
-      name: 'Farfetch',
-      type: 'Официальный',
-      price: '18 400 ₽',
-      label: 'Новая коллекция',
-      url: '#',
-    },
-    {
-      id: 's3',
-      name: 'StockX',
-      type: 'Ресейл',
-      price: 'от $165',
-      label: 'Ресейл-цена',
-      url: '#',
-    },
-  ],
+  stores: [...mockOriginalStores, ...mockDupeStores],
   searchQueries: [
+    'ветровка мужская оверсайз чёрная нейлон',
+    'ветровка свободная с принтом грудь',
     'Stussy nylon shell jacket black',
-    'Stussy windbreaker vintage',
-    'Stussy stock jacket 90s',
-    'Stussy script logo outerwear',
-    'Stussy nylon jacket grailed',
   ],
+  originalStores: mockOriginalStores,
+  dupeStores: mockDupeStores,
+  brandQueries: ['Stussy nylon shell jacket black', 'Stussy windbreaker'],
+  styleQueriesRU: [
+    'ветровка мужская оверсайз чёрная нейлон',
+    'ветровка свободная с принтом грудь',
+    'куртка мужская тонкая нейлон чёрная',
+  ],
+  priceOriginal: '7 500 – 9 500 ₽',
+  priceDupe: '1 200 – 2 500 ₽',
   similarItems: [
     {
       id: 'i1',

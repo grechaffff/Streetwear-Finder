@@ -42,8 +42,16 @@ export interface DetectionResult {
   category: string;
   confidence: number;
   note: string;
+  // ─── Legacy combined fields (backwards compat) ───
   stores: StoreLink[];
   searchQueries: string[];
+  // ─── Dual-segment split ───
+  originalStores: StoreLink[];  // Poizon, Brandshop, Sneakerhead, Lamoda
+  dupeStores: StoreLink[];      // Wildberries, Ozon, Avito
+  brandQueries: string[];       // EN-запросы для оригинал-магазинов
+  styleQueriesRU: string[];     // RU-запросы для дешёвого поиска на WB/Ozon
+  priceOriginal: string;        // "6500-9000 ₽" — оригинал
+  priceDupe: string;            // "1200-2500 ₽" — аналог
   similarItems: SimilarItem[];
   similarBrands: BrandOption[];
 }
@@ -71,12 +79,22 @@ export interface ApiVisionResult {
   color: string;
   style: string;
   details: string;
+  // ─── Legacy ───
   search_query: string;
   search_queries: string[];
   similar_brands: string[];
   market: string;
   estimated_price_range: string;
   best_marketplaces: string[];
+  // ─── Dual-segment поля ───
+  gender_hint?: string;
+  season_hint?: string;
+  brand_queries?: string[];
+  style_queries_ru?: string[];
+  price_original_rub?: string;
+  price_dupe_rub?: string;
+  shops_original?: string[];
+  shops_dupe?: string[];
 }
 
 export interface ApiSimilarItem {

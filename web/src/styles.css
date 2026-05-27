@@ -1367,3 +1367,25 @@ button {
   color: var(--text-primary);
   border-color: rgba(255, 255, 255, 0.2);
 }
+
+/* ─── Dual-segment section header (Оригинал / Похожее дешевле) ─── */
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.price-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(198, 255, 44, 0.12);
+  border: 1px solid rgba(198, 255, 44, 0.25);
+  color: #c6ff2c;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}

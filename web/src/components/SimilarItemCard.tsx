@@ -1,4 +1,5 @@
 import type { SimilarItem } from '../types';
+import { openExternal, hapticLight } from '../lib/tg';
 
 interface SimilarItemCardProps {
   item: SimilarItem;
@@ -6,9 +7,16 @@ interface SimilarItemCardProps {
 
 export function SimilarItemCard({ item }: SimilarItemCardProps) {
   const clickable = !!item.shopUrl;
+  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!item.shopUrl) return;
+    e.preventDefault();
+    hapticLight();
+    openExternal(item.shopUrl);
+  };
+
   const Tag: any = clickable ? 'a' : 'article';
   const tagProps = clickable
-    ? { href: item.shopUrl, target: '_blank', rel: 'noopener noreferrer' }
+    ? { href: item.shopUrl, onClick: handleClick, rel: 'noopener noreferrer' }
     : {};
 
   return (
