@@ -105,7 +105,10 @@ export const MARKETPLACE_URLS: Record<string, (q: string) => string> = {
   'Brandshop':   q => `https://brandshop.ru/search/?q=${encodeURIComponent(q)}`,
   'Sneakerhead': q => `https://sneakerhead.ru/search/?q=${encodeURIComponent(q)}`,
   'Lamoda':      q => `https://www.lamoda.ru/catalogsearch/result/?q=${encodeURIComponent(q)}`,
-  'Poizon':      _ => `https://www.poizon.com/`,
+  // У poizon.com нет публичного поиска для РФ — направляем юзера в Яндекс,
+  // он подберёт релевантных русских посредников (OnePoint, SocialLook, Kookie и др.)
+  // с искомым товаром. Лучше, чем главная страница без контекста.
+  'Poizon':      q => `https://yandex.ru/search/?text=${encodeURIComponent('poizon ' + q)}`,
 
   // ─── Глобальные (оставлены для редких случаев / истории) ───
   'Grailed':  q => `https://www.grailed.com/search?query=${encodeURIComponent(q)}`,
@@ -143,23 +146,114 @@ function formatRubRange(raw?: string): string {
   return `${trimmed} ₽`;
 }
 
+// parseRubRange разбирает строку вида "1200-2500" в [min, max] в рублях.
+// Допускает разные разделители (-, –, —) и пробелы внутри чисел.
+// Возвращает [0, 0] если ничего разумного не нашлось.
+function parseRubRange(raw?: string): [number, number] {
+  if (!raw) return [0, 0];
+  const nums = raw
+    .replace(/\s|₽|руб\.?/gi, '')
+    .split(/[-–—]/)
+    .map((s) => parseInt(s, 10))
+    .filter((n) => !isNaN(n) && n > 0);
+  if (nums.length === 0) return [0, 0];
+  if (nums.length === 1) return [nums[0], nums[0]];
+  return [nums[0], nums[1]];
+}
+
+// AVITO_GENDER_SLUG — категорийные сегменты Avito по полу. Без них Avito
+// возвращает кучу мусора (авто, мебель), с ними — только одежду.
+const AVITO_GENDER_SLUG: Record<string, string> = {
+  'мужское':  'muzhskaya_odezhda',
+  'женское':  'zhenskaya_odezhda',
+  // унисекс → общая категория одежды без разделения по полу
+};
+
+// AVITO_SHOES_SLUG — на Avito обувь живёт в отдельной ветке. Если категория
+// от Vision — кроссовки/обувь, лучше идти сюда, иначе в выдаче только одежда.
+const AVITO_SHOES_SLUG: Record<string, string> = {
+  'мужское':  'muzhskaya_obuv',
+  'женское':  'zhenskaya_obuv',
+};
+
+interface StoreContext {
+  category?: string;   // "худи", "кроссовки", ... от Vision
+  gender?: string;     // "мужское" / "женское" / "унисекс"
+  priceMin?: number;   // в рублях
+  priceMax?: number;   // в рублях
+}
+
+function isShoeCategory(category?: string): boolean {
+  if (!category) return false;
+  return /кросс|обувь|кеды|ботин|сапог|туфл|сникер/i.test(category);
+}
+
+// buildSmartURL строит URL с учётом категории, пола и ценового фильтра.
+// Для WB / Ozon / Avito возвращает оптимизированный URL, для остальных —
+// падает в простой MARKETPLACE_URLS[name](query).
+function buildSmartURL(name: string, query: string, ctx: StoreContext): string {
+  const encQ = encodeURIComponent(query);
+
+  if (name === 'Wildberries') {
+    // WB: общий поиск + сортировка по популярности + ценовой фильтр (priceU=MIN;MAX).
+    // Slug категорий WB нестабильны, поэтому полагаемся на качество запроса.
+    const params = [`search=${encQ}`, 'sort=popular'];
+    if (ctx.priceMin && ctx.priceMax && ctx.priceMin < ctx.priceMax) {
+      params.push(`priceU=${ctx.priceMin};${ctx.priceMax}`);
+    }
+    return `https://www.wildberries.ru/catalog/0/search.aspx?${params.join('&')}`;
+  }
+
+  if (name === 'Ozon') {
+    const params = [`text=${encQ}`, 'from_global=true'];
+    if (ctx.priceMin && ctx.priceMin > 0) params.push(`price_min=${ctx.priceMin}`);
+    if (ctx.priceMax && ctx.priceMax > 0) params.push(`price_max=${ctx.priceMax}`);
+    return `https://www.ozon.ru/search/?${params.join('&')}`;
+  }
+
+  if (name === 'Avito') {
+    // Категорийный сегмент по полу + (для кроссовок/обуви) ветка обуви.
+    const isShoe = isShoeCategory(ctx.category);
+    const slug =
+      isShoe
+        ? AVITO_SHOES_SLUG[ctx.gender ?? ''] || 'odezhda_obuv_aksessuary'
+        : AVITO_GENDER_SLUG[ctx.gender ?? ''] || 'odezhda_obuv_aksessuary';
+    const params = [`q=${encQ}`];
+    if (ctx.priceMin && ctx.priceMin > 0) params.push(`priceMin=${ctx.priceMin}`);
+    if (ctx.priceMax && ctx.priceMax > 0) params.push(`priceMax=${ctx.priceMax}`);
+    return `https://www.avito.ru/rossiya/${slug}?${params.join('&')}`;
+  }
+
+  // Fallback: старая URL-схема для оригинал-площадок и глобальных.
+  const urlFn = MARKETPLACE_URLS[name] ?? ((q: string) =>
+    `https://www.google.com/search?q=${encodeURIComponent(q + ' ' + name)}`);
+  return urlFn(query);
+}
+
 function buildStores(
   names: string[],
   price: string,
   query: string,
+  ctx: StoreContext = {},
 ): StoreLink[] {
-  return names.map((name, i) => {
-    const urlFn = MARKETPLACE_URLS[name] ?? ((q: string) =>
-      `https://www.google.com/search?q=${encodeURIComponent(q + ' ' + name)}`);
-    return {
-      id: `${name}-${i}`,
-      name,
-      type: MARKETPLACE_TYPES[name] ?? 'Маркетплейс',
-      price,
-      label: 'Найти',
-      url: urlFn(query),
-    };
-  });
+  return names.map((name, i) => ({
+    id: `${name}-${i}`,
+    name,
+    type: MARKETPLACE_TYPES[name] ?? 'Маркетплейс',
+    price,
+    label: 'Найти',
+    url: buildSmartURL(name, query, ctx),
+  }));
+}
+
+// Для WB/Ozon/Avito: если бренд распознан, склеиваем "<бренд> <стилевой запрос>".
+// Так на маркетплейсе сразу выпадают и реплики «в стиле Adidas», и официальные
+// товары. Без бренда выдача будет слишком общей, с одним брендом — слишком узкой.
+function buildDupeQuery(brand: string, styleQ: string, brandQ: string): string {
+  const hasBrand = brand && brand !== 'unknown' && brand !== 'Неизвестный бренд';
+  if (!hasBrand) return styleQ || brandQ || '';
+  if (!styleQ) return brand;
+  return `${brand} ${styleQ}`.trim();
 }
 
 export function mapApiQueryToResult(query: ApiQuery): DetectionResult {
@@ -198,8 +292,23 @@ export function mapApiQueryToResult(query: ApiQuery): DetectionResult {
     ?? (r?.best_marketplaces ?? []).filter((m) =>
       ['Wildberries', 'Ozon', 'Avito'].includes(m));
 
-  const originalStores = buildStores(shopsOriginal, priceOriginal, brandQ);
-  const dupeStores = buildStores(shopsDupe, priceDupe, styleQ || brandQ);
+  const brandName = r?.brand || '';
+  const dupeQuery = buildDupeQuery(brandName, styleQ, brandQ);
+
+  const [dupeMin, dupeMax] = parseRubRange(r?.price_dupe_rub);
+  const [origMin, origMax] = parseRubRange(r?.price_original_rub);
+  const ctxBase = { category: r?.category, gender: r?.gender_hint };
+
+  const originalStores = buildStores(shopsOriginal, priceOriginal, brandQ, {
+    ...ctxBase,
+    priceMin: origMin,
+    priceMax: origMax,
+  });
+  const dupeStores = buildStores(shopsDupe, priceDupe, dupeQuery, {
+    ...ctxBase,
+    priceMin: dupeMin,
+    priceMax: dupeMax,
+  });
 
   // Все запросы для legacy-чипов (старый UI ещё их рисует).
   const allQueries = Array.from(new Set([...styleQueriesRU, ...brandQueries, ...(r?.search_queries ?? [])]));
