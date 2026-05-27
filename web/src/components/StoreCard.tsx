@@ -1,14 +1,17 @@
 import type { StoreLink } from '../types';
 import { openExternal, hapticLight } from '../lib/tg';
+import { logEvent } from '../api/client';
 
 interface StoreCardProps {
   store: StoreLink;
+  queryId?: number;
 }
 
-export function StoreCard({ store }: StoreCardProps) {
+export function StoreCard({ store, queryId }: StoreCardProps) {
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
     hapticLight();
+    logEvent('shop_click', store.name, queryId, { url: store.url });
     openExternal(store.url);
   };
 

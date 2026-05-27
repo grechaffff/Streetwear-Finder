@@ -1438,3 +1438,140 @@ button {
 .brand-hypothesis.hypothesis-callout strong {
   font-size: 22px;
 }
+
+/* ─── Feedback section на экране Result ─── */
+.feedback-card {
+  background: var(--surface-card, rgba(255, 255, 255, 0.04));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  padding: 18px;
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.feedback-card.feedback-done {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  background: rgba(198, 255, 44, 0.06);
+  border-color: rgba(198, 255, 44, 0.2);
+}
+
+.feedback-check {
+  flex: 0 0 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgba(198, 255, 44, 0.2);
+  color: #c6ff2c;
+  font-weight: 800;
+  font-size: 16px;
+}
+
+.feedback-card.feedback-done p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.feedback-heading h3 {
+  font-size: 18px;
+  margin: 0;
+}
+
+.feedback-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.feedback-btn {
+  flex: 1;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-primary);
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.05s;
+}
+
+.feedback-btn:hover { background: rgba(255, 255, 255, 0.07); }
+.feedback-btn:active { transform: scale(0.98); }
+
+.feedback-btn.correct {
+  border-color: rgba(198, 255, 44, 0.4);
+  color: #c6ff2c;
+  background: rgba(198, 255, 44, 0.08);
+}
+.feedback-btn.correct:hover { background: rgba(198, 255, 44, 0.15); }
+
+.feedback-btn.wrong {
+  border-color: rgba(255, 100, 100, 0.3);
+  color: #ff6b6b;
+}
+.feedback-btn.wrong:hover { background: rgba(255, 100, 100, 0.08); }
+
+.feedback-brand-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.feedback-brand-chips .brand-chip {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.feedback-brand-chips .brand-chip:hover {
+  background: rgba(198, 255, 44, 0.1);
+  border-color: rgba(198, 255, 44, 0.3);
+}
+
+.feedback-brand-input {
+  display: flex;
+  gap: 8px;
+}
+
+.feedback-brand-input input {
+  flex: 1;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-primary);
+  font-size: 14px;
+  outline: none;
+}
+.feedback-brand-input input:focus {
+  border-color: rgba(198, 255, 44, 0.4);
+}
+
+.primary-button.compact {
+  padding: 12px 18px;
+  font-size: 14px;
+  flex: 0 0 auto;
+}
+
+.feedback-skip {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+  align-self: flex-start;
+  padding: 4px 0;
+}
+.feedback-skip:hover { color: var(--text-primary); }

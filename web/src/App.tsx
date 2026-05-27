@@ -4,6 +4,7 @@ import { Onboarding } from './components/Onboarding';
 import { UploadCard } from './components/UploadCard';
 import { CropScreen } from './components/CropScreen';
 import { Accordion } from './components/Accordion';
+import { FeedbackSection } from './components/FeedbackSection';
 import { ResultHero } from './components/ResultHero';
 import { SimilarItemCard } from './components/SimilarItemCard';
 import { StoreCard } from './components/StoreCard';
@@ -18,6 +19,8 @@ import {
   deleteHistoryItem,
   setToken,
   RateLimitError,
+  postFeedback,
+  logEvent,
 } from './api/client';
 import { hapticLight, hapticSuccess, shareToTelegram } from './lib/tg';
 import type { ApiQuery, DetectionResult, Screen } from './types';
@@ -63,15 +66,43 @@ export default function App() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [selectedQuery, setSelectedQuery] = useState<string>('');
+  // lastQuery нужен чтобы при «✗ не то» с указанным брендом локально
+  // пересобрать результат через mapApiQueryToResult(query, brandOverride).
+  const [lastQuery, setLastQuery] = useState<ApiQuery | null>(null);
+  const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
 
   const shareResult = (brand: string, category: string, confidence: number) => {
     hapticLight();
+    logEvent('share_click', undefined, lastQuery?.id, { brand });
     const itemName = category ? `${brand} (${category})` : brand;
     const text =
       brand && brand !== 'unknown' && brand !== 'Неизвестный бренд'
         ? `🔍 Нашёл ${itemName} через @streetwearfinder_bot\nУверенность: ${confidence}%\n\nЗакинь фото — и узнаешь любой бренд по картинке 👇`
         : `🔍 Кидаю фото в @streetwearfinder_bot — он находит бренд и где купить.\nПопробуй сам 👇`;
     shareToTelegram('https://t.me/streetwearfinder_bot', text);
+  };
+
+  const handleFeedbackCorrect = () => {
+    if (!lastQuery) return;
+    setFeedbackSubmitted(true);
+    postFeedback(lastQuery.id, 'correct').catch(() => null);
+    showToast('Спасибо за оценку');
+  };
+
+  const handleFeedbackWrong = (realBrand: string) => {
+    if (!lastQuery) return;
+    setFeedbackSubmitted(true);
+    postFeedback(lastQuery.id, 'wrong', realBrand).catch(() => null);
+
+    // Если юзер подсказал реальный бренд — локально пересобираем результат
+    // с новым brand. URLs магазинов перестроятся под этот бренд автоматически.
+    if (realBrand && realBrand.trim().length >= 2) {
+      const rebuilt = mapApiQueryToResult(lastQuery, realBrand.trim());
+      setResult(rebuilt);
+      showToast(`Обновили под ${realBrand.trim()}`);
+    } else {
+      showToast('Спасибо — учтём в работе');
+    }
   };
 
   const showToast = (msg: string) => {
@@ -206,6 +237,8 @@ export default function App() {
 
       const mapped = mapApiQueryToResult(query);
       setResult(mapped);
+      setLastQuery(query);
+      setFeedbackSubmitted(false);
       setFromHistory(false);
       setQueriesUsed((n) => n + 1);
       if (mapped.confidence >= 50) hapticSuccess();
@@ -426,7 +459,7 @@ export default function App() {
           </div>
           <div className="stores-grid">
             {activeResult.dupeStores.map((store) => (
-              <StoreCard key={store.id} store={store} />
+              <StoreCard key={store.id} store={store} queryId={lastQuery?.id} />
             ))}
           </div>
         </section>
@@ -443,7 +476,7 @@ export default function App() {
           </div>
           <div className="stores-grid">
             {activeResult.originalStores.map((store) => (
-              <StoreCard key={store.id} store={store} />
+              <StoreCard key={store.id} store={store} queryId={lastQuery?.id} />
             ))}
           </div>
         </section>
@@ -482,7 +515,7 @@ export default function App() {
         >
           <div className="similar-list">
             {activeResult.similarItems.map((item) => (
-              <SimilarItemCard key={item.id} item={item} />
+              <SimilarItemCard key={item.id} item={item} queryId={lastQuery?.id} />
             ))}
           </div>
         </Accordion>
@@ -504,6 +537,16 @@ export default function App() {
             ))}
           </div>
         </Accordion>
+      )}
+
+      {!fromHistory && lastQuery && !feedbackSubmitted && (
+        <FeedbackSection
+          brand={activeResult.brand}
+          brandHypothesis={activeResult.brandHypothesis}
+          similarBrands={activeResult.similarBrands}
+          onCorrect={handleFeedbackCorrect}
+          onWrong={handleFeedbackWrong}
+        />
       )}
 
       <div className="actions-stack">
@@ -563,7 +606,7 @@ export default function App() {
           </div>
           <div className="stores-grid">
             {activeResult.dupeStores.map((store) => (
-              <StoreCard key={store.id} store={store} />
+              <StoreCard key={store.id} store={store} queryId={lastQuery?.id} />
             ))}
           </div>
         </section>
@@ -602,10 +645,20 @@ export default function App() {
         >
           <div className="similar-list">
             {activeResult.similarItems.map((item) => (
-              <SimilarItemCard key={item.id} item={item} />
+              <SimilarItemCard key={item.id} item={item} queryId={lastQuery?.id} />
             ))}
           </div>
         </Accordion>
+      )}
+
+      {!fromHistory && lastQuery && !feedbackSubmitted && (
+        <FeedbackSection
+          brand={activeResult.brand}
+          brandHypothesis={activeResult.brandHypothesis}
+          similarBrands={activeResult.similarBrands}
+          onCorrect={handleFeedbackCorrect}
+          onWrong={handleFeedbackWrong}
+        />
       )}
 
       <div className="actions-stack">

@@ -57,6 +57,8 @@ func main() {
 	userRepo := repository.NewUserRepository(db)
 	queryRepo := repository.NewQueryRepository(db)
 	statsRepo := repository.NewStatsRepository(db)
+	feedbackRepo := repository.NewFeedbackRepository(db)
+	metricsRepo := repository.NewMetricsRepository(db)
 
 	// JWT secret (можно вынести в конфиг)
 	jwtSecret := os.Getenv("JWT_SECRET")
@@ -86,6 +88,8 @@ func main() {
 	authHandler := handler.NewAuthHandler(userRepo, rdb, cfg.Telegram.BotToken, jwtSecret)
 	imageHandler := handler.NewImageHandler(queryRepo, userRepo, visionSvc, s3Client)
 	historyHandler := handler.NewHistoryHandler(queryRepo)
+	feedbackHandler := handler.NewFeedbackHandler(feedbackRepo, metricsRepo)
+	metricsHandler := handler.NewMetricsHandler(metricsRepo)
 	botHandler := handler.NewBotHandler(cfg.Telegram.BotToken, cfg.Telegram.AppURL, cfg.Telegram.OwnerID, statsRepo, userRepo)
 
 	// Router
@@ -130,6 +134,10 @@ func main() {
 			r.Get("/image/{id}/result", imageHandler.GetResult)
 			r.Get("/history", historyHandler.List)
 			r.Delete("/history/{id}", historyHandler.Delete)
+
+			// Пользовательская обратная связь + продуктовые события
+			r.Post("/feedback", feedbackHandler.Submit)
+			r.Post("/metrics/event", metricsHandler.Log)
 
 			// Анализ с rate limiting (DAILY_QUERY_LIMIT=0 отключает лимит)
 			r.With(middleware.RateLimit(rdb, cfg.Server.DailyQueryLimit)).Post("/image/analyze", imageHandler.Analyze)

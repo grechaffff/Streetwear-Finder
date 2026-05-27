@@ -95,6 +95,48 @@ export async function deleteHistoryItem(id: number): Promise<void> {
   await throwIfNotOk(res);
 }
 
+// ─── Feedback / Metrics ────────────────────────────────────────────────
+
+export type Verdict = 'correct' | 'wrong' | 'unknown';
+
+export async function postFeedback(
+  queryId: number,
+  verdict: Verdict,
+  realBrand?: string,
+): Promise<void> {
+  const res = await fetch(`${BASE}/feedback`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({
+      query_id: queryId,
+      verdict,
+      real_brand: (realBrand ?? '').trim(),
+    }),
+  });
+  await throwIfNotOk(res);
+}
+
+// Fire-and-forget логирование событий. НЕ блокирует юзера, ошибки глотает —
+// метрики не критичны для основного flow.
+export function logEvent(
+  event: string,
+  target?: string,
+  queryId?: number,
+  meta?: Record<string, unknown>,
+): void {
+  void fetch(`${BASE}/metrics/event`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({
+      event,
+      target: target ?? '',
+      query_id: queryId,
+      meta: meta ?? {},
+    }),
+    keepalive: true, // если юзер уходит со страницы — браузер всё равно дошлёт
+  }).catch(() => null);
+}
+
 export const MARKETPLACE_URLS: Record<string, (q: string) => string> = {
   // ─── RU dupe-сегмент (~70% юзеров) — искать ПОХОЖЕЕ ДЕШЕВЛЕ ───
   'Wildberries': q => `https://www.wildberries.ru/catalog/0/search.aspx?search=${encodeURIComponent(q)}`,
@@ -256,7 +298,10 @@ function buildDupeQuery(brand: string, styleQ: string, brandQ: string): string {
   return `${brand} ${styleQ}`.trim();
 }
 
-export function mapApiQueryToResult(query: ApiQuery): DetectionResult {
+// mapApiQueryToResult конвертит ответ бэка в DetectionResult для UI.
+// Если задан brandOverride — используем его как бренд (юзер сказал в фидбеке
+// «не то, это X»), brand_queries и dupe-запрос пересобираем под новый бренд.
+export function mapApiQueryToResult(query: ApiQuery, brandOverride?: string): DetectionResult {
   const r = query.result as ApiVisionResult;
 
   const confidenceScore =
@@ -275,9 +320,19 @@ export function mapApiQueryToResult(query: ApiQuery): DetectionResult {
   }));
 
   // ─── Dual-segment: разделяем магазины по двум дорожкам ─────────────────
-  const brandQueries = r?.brand_queries ?? [];
+  const effectiveBrand = (brandOverride && brandOverride.trim()) || r?.brand || '';
+  const category = r?.category || '';
+
+  // Если есть override — пересобираем brand_queries из связки "<бренд> <категория>".
+  // Иначе берём то что Vision сгенерил.
+  const brandQueries = brandOverride
+    ? [`${effectiveBrand} ${category}`.trim(), effectiveBrand].filter(Boolean)
+    : (r?.brand_queries ?? []);
+
   const styleQueriesRU = r?.style_queries_ru ?? [];
-  const priceOriginal = formatRubRange(r?.price_original_rub) || r?.estimated_price_range || '';
+  const priceOriginal = brandOverride
+    ? '' // цена от Vision относилась к предыдущему бренду — не показываем, чтобы не врать
+    : formatRubRange(r?.price_original_rub) || r?.estimated_price_range || '';
   const priceDupe = formatRubRange(r?.price_dupe_rub);
 
   // Первый английский запрос для оригинал-площадок, первый русский — для WB/Ozon.
@@ -292,8 +347,7 @@ export function mapApiQueryToResult(query: ApiQuery): DetectionResult {
     ?? (r?.best_marketplaces ?? []).filter((m) =>
       ['Wildberries', 'Ozon', 'Avito'].includes(m));
 
-  const brandName = r?.brand || '';
-  const dupeQuery = buildDupeQuery(brandName, styleQ, brandQ);
+  const dupeQuery = buildDupeQuery(effectiveBrand, styleQ, brandQ);
 
   const [dupeMin, dupeMax] = parseRubRange(r?.price_dupe_rub);
   const [origMin, origMax] = parseRubRange(r?.price_original_rub);
@@ -313,18 +367,27 @@ export function mapApiQueryToResult(query: ApiQuery): DetectionResult {
   // Все запросы для legacy-чипов (старый UI ещё их рисует).
   const allQueries = Array.from(new Set([...styleQueriesRU, ...brandQueries, ...(r?.search_queries ?? [])]));
 
+  // Если бренд переопределён юзером — shopsOriginal даже если был пустой,
+  // включаем дефолтные RU-магазины (raw-результат от Vision был unknown → пусто).
+  const finalShopsOriginal = brandOverride && shopsOriginal.length === 0
+    ? ['Brandshop', 'Sneakerhead', 'Lamoda', 'Poizon']
+    : shopsOriginal;
+  const finalOriginalStores = brandOverride
+    ? buildStores(finalShopsOriginal, '', brandQ, { ...ctxBase, priceMin: origMin, priceMax: origMax })
+    : originalStores;
+
   return {
-    brand: r?.brand || 'Неизвестный бренд',
-    brandHypothesis: r?.brand_hypothesis || '',
+    brand: effectiveBrand || 'Неизвестный бренд',
+    brandHypothesis: brandOverride ? '' : (r?.brand_hypothesis || ''),
     itemTitle: [r?.category, r?.color].filter(Boolean).join(', ') || '',
     category: [r?.style, r?.market].filter(Boolean).join(' · ') || '',
     confidence: confidenceScore,
     note: r?.details || '',
     // Legacy combined fields (нужны, если где-то ещё читаются)
-    stores: [...originalStores, ...dupeStores],
+    stores: [...finalOriginalStores, ...dupeStores],
     searchQueries: allQueries,
     // Новые dual-segment поля
-    originalStores,
+    originalStores: finalOriginalStores,
     dupeStores,
     brandQueries,
     styleQueriesRU,

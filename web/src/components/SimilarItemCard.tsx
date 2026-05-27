@@ -1,16 +1,22 @@
 import type { SimilarItem } from '../types';
 import { openExternal, hapticLight } from '../lib/tg';
+import { logEvent } from '../api/client';
 
 interface SimilarItemCardProps {
   item: SimilarItem;
+  queryId?: number;
 }
 
-export function SimilarItemCard({ item }: SimilarItemCardProps) {
+export function SimilarItemCard({ item, queryId }: SimilarItemCardProps) {
   const clickable = !!item.shopUrl;
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (!item.shopUrl) return;
     e.preventDefault();
     hapticLight();
+    logEvent('shop_click', item.reason || item.brand, queryId, {
+      similar_item: item.id,
+      url: item.shopUrl,
+    });
     openExternal(item.shopUrl);
   };
 
