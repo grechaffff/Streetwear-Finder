@@ -42,6 +42,11 @@ type VisionResult struct {
 	Brand           string `json:"brand"`
 	BrandConfidence string `json:"brand_confidence"`
 	ConfidenceScore int    `json:"confidence_score"` // 0-100
+	// BrandHypothesis заполняется, когда уверенно сказать "это бренд X" нельзя
+	// (логотип/бирка не видны), но характерные признаки указывают на конкретный
+	// бренд (силуэт, фурнитура, фирменные детали). UI показывает это как
+	// "возможно, это X — нужно фото бирки чтобы подтвердить".
+	BrandHypothesis string `json:"brand_hypothesis,omitempty"`
 	Category        string `json:"category"`
 	Color           string `json:"color"`
 	Style           string `json:"style"`

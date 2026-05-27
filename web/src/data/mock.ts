@@ -13,6 +13,7 @@ const mockOriginalStores = [
 
 export const mockResult: DetectionResult = {
   brand: 'Stüssy',
+  brandHypothesis: '',
   itemTitle: 'Nylon shell jacket',
   category: 'Ветровка',
   confidence: 82,

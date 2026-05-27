@@ -408,6 +408,7 @@ export default function App() {
       <ResultHero
         imageUrl={imageUrl}
         brand={activeResult.brand}
+        brandHypothesis={activeResult.brandHypothesis}
         title={activeResult.itemTitle}
         category={activeResult.category}
         confidence={activeResult.confidence}
@@ -528,6 +529,16 @@ export default function App() {
         <p>
           Мы нашли похожий стиль и похожие вещи, но не подтвердили бренд с высокой уверенностью.
         </p>
+        {activeResult.brandHypothesis && (
+          <div className="brand-hypothesis hypothesis-callout">
+            <span className="hypothesis-label">Возможно это</span>
+            <strong>{activeResult.brandHypothesis}</strong>
+            <p className="hypothesis-hint">
+              Признаки указывают на этот бренд, но логотип/бирка не читаются. Сфоткай бирку или
+              нашивку крупно — и мы подтвердим точно.
+            </p>
+          </div>
+        )}
         <div className="tips-card tight">
           <div>
             <p className="eyebrow">Как улучшить результат</p>

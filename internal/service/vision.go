@@ -45,6 +45,15 @@ var visionPrompt = `Эксперт по streetwear и одежде для СНГ
 - < 50: brand = "unknown", brand_queries = []
 Не выдумывай бренд — "unknown" лучше неверного угадывания.
 
+## ГИПОТЕЗА БРЕНДА (поле brand_hypothesis)
+Когда логотип/бирка не видны, НО ты видишь характерные признаки, которые
+сильно указывают на конкретный бренд (например, бордовые лампасы Amiri,
+оранжевая подкладка Stone Island, шарк-фейс BAPE, шеврон Off-White) —
+поставь предположение в brand_hypothesis (одно название латиницей).
+brand при этом всё равно остаётся "unknown" (нет читаемого маркера).
+Это полезная подсказка юзеру: "возможно X, переснимай ближе".
+Если никакой гипотезы нет — оставь brand_hypothesis пустой строкой.
+
 ## ЗАПРОСЫ
 
 ### brand_queries (EN, 2-3 шт) — для Poizon/Brandshop
@@ -76,6 +85,7 @@ brand — латиница; market — USA/Japan/Korea/Europe/Russia/Global/Mass
   "brand": "название или unknown",
   "brand_confidence": "high/medium/low",
   "confidence_score": 75,
+  "brand_hypothesis": "предположение или пустая строка",
   "category": "худи/куртка/футболка/штаны/кроссовки/кепка/сумка/...",
   "color": "цвет на русском",
   "style": "streetwear/luxury/workwear/outdoor/sport/casual",
@@ -129,11 +139,20 @@ confidence_score < 50. НЕ ВЫДУМЫВАЙ бренд, лучше честн
 ЕСЛИ НАЙДЁН — поставь confidence_score соответственно (70-89 если видны
 детали, 90+ если читается бирка/логотип).
 
-Верни ТОТ ЖЕ JSON-формат что в первом анализе:
+ВАЖНО: если читаемого маркера нет, но характерные признаки явно указывают на
+конкретный бренд (бордовые лампасы Amiri, оранжевая подкладка Stone Island,
+шарк-фейс BAPE, шеврон Off-White, тройная строчка Carhartt) — заполни поле
+brand_hypothesis (одно название латиницей). brand при этом остаётся
+"unknown" — это просто гипотеза для подсказки юзеру "возможно X, переснимай
+бирку чтобы подтвердить". Если никакой гипотезы нет — пустая строка.
+
+ВЕРНИ ТОЛЬКО валидный JSON, без markdown-обёрток и пояснений вокруг.
+Формат такой же, как в первом анализе:
 {
   "brand": "название или unknown",
   "brand_confidence": "high/medium/low",
   "confidence_score": 75,
+  "brand_hypothesis": "предположение или пустая строка",
   "category": "...",
   "color": "...",
   "style": "...",
@@ -340,13 +359,25 @@ func (s *VisionService) AnalyzeStyle(ctx context.Context, description string) (*
 	return &sr, nil
 }
 
+// cleanJSON извлекает валидный JSON-объект из ответа модели. Модель иногда
+// добавляет:
+//   - markdown wrapper ```json ... ```
+//   - комментарий-объяснение до или после JSON ("⚠️ Вывод второго прохода: ...")
+//   - вложенные backticks внутри текста
+// Стратегия: сначала срезаем известный markdown, потом берём подстроку от
+// первой '{' до последней '}'. Так мы получаем JSON-объект целиком, даже
+// если вокруг него болтается посторонний текст.
 func cleanJSON(s string) string {
 	s = strings.TrimSpace(s)
-	if after, ok := strings.CutPrefix(s, "```json"); ok {
-		s = after
-	} else if after, ok := strings.CutPrefix(s, "```"); ok {
-		s = after
-	}
+	s = strings.TrimPrefix(s, "```json")
+	s = strings.TrimPrefix(s, "```")
 	s = strings.TrimSuffix(s, "```")
-	return strings.TrimSpace(s)
+	s = strings.TrimSpace(s)
+
+	start := strings.Index(s, "{")
+	end := strings.LastIndex(s, "}")
+	if start >= 0 && end > start {
+		return s[start : end+1]
+	}
+	return s
 }

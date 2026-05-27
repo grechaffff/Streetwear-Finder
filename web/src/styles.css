@@ -1389,3 +1389,52 @@ button {
   letter-spacing: -0.01em;
   white-space: nowrap;
 }
+
+/* ─── Brand hypothesis (когда бренд unknown, но есть предположение) ─── */
+.brand-hypothesis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(198, 255, 44, 0.08);
+  border: 1px solid rgba(198, 255, 44, 0.2);
+  font-size: 14px;
+}
+
+.brand-hypothesis .hypothesis-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(198, 255, 44, 0.85);
+}
+
+.brand-hypothesis strong {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.brand-hypothesis .hypothesis-hint {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin: 0;
+  flex-basis: 100%;
+}
+
+/* Каллаут-вариант — отдельным блоком на экране low-confidence */
+.brand-hypothesis.hypothesis-callout {
+  flex-direction: column;
+  align-items: flex-start;
+  margin-top: 16px;
+  padding: 14px 16px;
+  background: rgba(198, 255, 44, 0.1);
+  border: 1px solid rgba(198, 255, 44, 0.3);
+}
+
+.brand-hypothesis.hypothesis-callout strong {
+  font-size: 22px;
+}

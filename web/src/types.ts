@@ -38,6 +38,7 @@ export interface BrandOption {
 
 export interface DetectionResult {
   brand: string;
+  brandHypothesis: string; // "Amiri" — гипотеза, когда brand="Неизвестный бренд"
   itemTitle: string;
   category: string;
   confidence: number;
@@ -75,6 +76,7 @@ export interface ApiVisionResult {
   brand: string;
   brand_confidence: 'high' | 'medium' | 'low';
   confidence_score: number;
+  brand_hypothesis?: string;
   category: string;
   color: string;
   style: string;

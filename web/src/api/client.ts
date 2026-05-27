@@ -315,6 +315,7 @@ export function mapApiQueryToResult(query: ApiQuery): DetectionResult {
 
   return {
     brand: r?.brand || 'Неизвестный бренд',
+    brandHypothesis: r?.brand_hypothesis || '',
     itemTitle: [r?.category, r?.color].filter(Boolean).join(', ') || '',
     category: [r?.style, r?.market].filter(Boolean).join(' · ') || '',
     confidence: confidenceScore,
