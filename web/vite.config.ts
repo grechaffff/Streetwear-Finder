@@ -5,7 +5,10 @@ import react from '@vitejs/plugin-react';
 // (например, если локально бэк висит на :8081 из-за занятого 8080).
 // Без переопределения — стандарт :8080.
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), '');
+  // Второй аргумент loadEnv — корень для поиска .env-файлов. "." = текущая
+  // директория, vite сам резолвит относительно cwd. Не используем process.cwd()
+  // чтобы не тянуть @types/node ради одной строки.
+  const env = loadEnv(mode, '.', '');
   const apiTarget = env.VITE_API_TARGET || 'http://localhost:8080';
 
   return {
