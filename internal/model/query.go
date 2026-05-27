@@ -2,6 +2,7 @@ package model
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 )
 
@@ -82,6 +83,19 @@ type VisionResult struct {
 	EstimatedPrice   string   `json:"estimated_price_range,omitempty"`
 	BestMarketplaces []string `json:"best_marketplaces,omitempty"`
 	Description      string   `json:"description,omitempty"`
+}
+
+// Normalize чинит противоречия в ответе Vision: модель иногда возвращает
+// brand="unknown" с confidence_score >= 50, что нелогично (если бренд неизвестен,
+// уверенности по определению нет). В таких случаях принудительно понижаем
+// confidence до 45, чтобы фронт перешёл на low-confidence экран, где есть
+// правильная подсветка brand_hypothesis.
+func (r *VisionResult) Normalize() {
+	brand := strings.TrimSpace(strings.ToLower(r.Brand))
+	if (brand == "" || brand == "unknown") && r.ConfidenceScore >= 50 {
+		r.ConfidenceScore = 45
+		r.BrandConfidence = "low"
+	}
 }
 
 // BackfillLegacy заполняет старые поля (SearchQuery, SearchQueries, EstimatedPrice,

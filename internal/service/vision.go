@@ -38,11 +38,17 @@ var visionPrompt = `Эксперт по streetwear и одежде для СНГ
 - RUSSIAN/CIS: Кошмар, Юность, Volchok, Anteater, Codered, Sputnik 1985
 - MASS: Zara, H&M, Uniqlo
 
-## УВЕРЕННОСТЬ
+## УВЕРЕННОСТЬ — СТРОГИЕ ПРАВИЛА
 - 90-100: видна бирка/логотип
 - 70-89: характерные детали
 - 50-69: только стиль/силуэт
 - < 50: brand = "unknown", brand_queries = []
+
+ОБЯЗАТЕЛЬНО:
+1. Если brand = "unknown" → confidence_score ВСЕГДА < 50 (например 35). Не 50, не 70 — точно < 50.
+2. Если confidence_score >= 50 → brand НЕ МОЖЕТ быть "unknown", укажи конкретное название бренда латиницей.
+3. brand_confidence ("high"/"medium"/"low") должен соответствовать confidence_score (high = 80+, medium = 60-79, low < 60).
+
 Не выдумывай бренд — "unknown" лучше неверного угадывания.
 
 ## ГИПОТЕЗА БРЕНДА (поле brand_hypothesis)
@@ -133,11 +139,12 @@ var brandFocusPrompt = `Это ВТОРОЙ проход анализа. Пер�
    - Patagonia: горный лого
    - Arc'teryx: археоптерикс
 
-ЕСЛИ ПРИ ВНИМАТЕЛЬНОМ ОСМОТРЕ БРЕНД НЕ НАЙДЁН — оставь brand = "unknown" и
-confidence_score < 50. НЕ ВЫДУМЫВАЙ бренд, лучше честный unknown чем неверная догадка.
+ЕСЛИ ПРИ ВНИМАТЕЛЬНОМ ОСМОТРЕ БРЕНД НЕ НАЙДЁН — обязательно ОБА условия:
+  brand = "unknown" И confidence_score < 50.
+НЕ ВЫДУМЫВАЙ бренд, лучше честный unknown чем неверная догадка.
 
-ЕСЛИ НАЙДЁН — поставь confidence_score соответственно (70-89 если видны
-детали, 90+ если читается бирка/логотип).
+ЕСЛИ НАЙДЁН — brand = название бренда И confidence_score >= 50 (70-89 если видны
+детали, 90+ если читается бирка/логотип). brand="unknown" с confidence>=50 — запрещено.
 
 ВАЖНО: если читаемого маркера нет, но характерные признаки явно указывают на
 конкретный бренд (бордовые лампасы Amiri, оранжевая подкладка Stone Island,
@@ -317,6 +324,7 @@ func (s *VisionService) analyzeWithPrompt(ctx context.Context, imageData []byte,
 		return nil, fmt.Errorf("parse vision json (%q): %w", rawJSON, err)
 	}
 
+	result.Normalize()
 	result.BackfillLegacy()
 	return &result, nil
 }

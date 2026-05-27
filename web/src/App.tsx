@@ -448,7 +448,6 @@ export default function App() {
       <ResultHero
         imageUrl={imageUrl}
         brand={activeResult.brand}
-        brandHypothesis={activeResult.brandHypothesis}
         title={activeResult.itemTitle}
         category={activeResult.category}
         confidence={activeResult.confidence}

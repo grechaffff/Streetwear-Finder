@@ -5,7 +5,6 @@ const NOTE_LIMIT = 120;
 interface ResultHeroProps {
   imageUrl?: string;
   brand: string;
-  brandHypothesis?: string;
   title: string;
   category: string;
   confidence: number;
@@ -15,7 +14,6 @@ interface ResultHeroProps {
 export function ResultHero({
   imageUrl,
   brand,
-  brandHypothesis,
   title,
   category,
   confidence,
@@ -24,8 +22,6 @@ export function ResultHero({
   const [expanded, setExpanded] = useState(false);
   const isLong = note.length > NOTE_LIMIT;
   const displayNote = isLong && !expanded ? note.slice(0, NOTE_LIMIT).trimEnd() + '…' : note;
-  const isUnknown = brand === 'unknown' || brand === 'Неизвестный бренд' || !brand;
-  const showHypothesis = isUnknown && !!brandHypothesis;
 
   return (
     <section className="result-hero-card">
@@ -38,13 +34,6 @@ export function ResultHero({
           <span className="confidence-badge">Уверенность {confidence}%</span>
         </div>
         <h2>{brand}</h2>
-        {showHypothesis && (
-          <div className="brand-hypothesis">
-            <span className="hypothesis-label">Возможно</span>
-            <strong>{brandHypothesis}</strong>
-            <span className="hypothesis-hint">— переснимай бирку чтобы подтвердить</span>
-          </div>
-        )}
         <p className="result-title">{title}</p>
         <p className="result-category">{category}</p>
         {note && (
