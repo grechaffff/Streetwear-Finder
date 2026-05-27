@@ -448,6 +448,16 @@ export default function App() {
         note={activeResult.note}
       />
 
+      {!fromHistory && lastQuery && !feedbackSubmitted && (
+        <FeedbackSection
+          brand={activeResult.brand}
+          brandHypothesis={activeResult.brandHypothesis}
+          similarBrands={activeResult.similarBrands}
+          onCorrect={handleFeedbackCorrect}
+          onWrong={handleFeedbackWrong}
+        />
+      )}
+
       {activeResult.dupeStores.length > 0 && (
         <section className="stores-section">
           <div className="section-heading">
@@ -539,16 +549,6 @@ export default function App() {
         </Accordion>
       )}
 
-      {!fromHistory && lastQuery && !feedbackSubmitted && (
-        <FeedbackSection
-          brand={activeResult.brand}
-          brandHypothesis={activeResult.brandHypothesis}
-          similarBrands={activeResult.similarBrands}
-          onCorrect={handleFeedbackCorrect}
-          onWrong={handleFeedbackWrong}
-        />
-      )}
-
       <div className="actions-stack">
         <button className="primary-button" type="button" onClick={resetFlow}>
           Загрузить ещё фото
@@ -594,6 +594,16 @@ export default function App() {
           </ul>
         </div>
       </section>
+
+      {!fromHistory && lastQuery && !feedbackSubmitted && (
+        <FeedbackSection
+          brand={activeResult.brand}
+          brandHypothesis={activeResult.brandHypothesis}
+          similarBrands={activeResult.similarBrands}
+          onCorrect={handleFeedbackCorrect}
+          onWrong={handleFeedbackWrong}
+        />
+      )}
 
       {activeResult.dupeStores.length > 0 && (
         <section className="stores-section">
@@ -649,16 +659,6 @@ export default function App() {
             ))}
           </div>
         </Accordion>
-      )}
-
-      {!fromHistory && lastQuery && !feedbackSubmitted && (
-        <FeedbackSection
-          brand={activeResult.brand}
-          brandHypothesis={activeResult.brandHypothesis}
-          similarBrands={activeResult.similarBrands}
-          onCorrect={handleFeedbackCorrect}
-          onWrong={handleFeedbackWrong}
-        />
       )}
 
       <div className="actions-stack">

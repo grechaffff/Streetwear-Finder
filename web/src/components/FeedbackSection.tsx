@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { BrandOption } from '../types';
 import { hapticLight, hapticSuccess } from '../lib/tg';
 
-type Stage = 'ask' | 'wrong-form' | 'done';
+type Stage = 'ask' | 'wrong-form';
 
 interface FeedbackSectionProps {
   brand: string;
@@ -27,7 +27,6 @@ export function FeedbackSection({
 
   const handleCorrect = () => {
     hapticSuccess();
-    setStage('done');
     onCorrect();
   };
 
@@ -38,14 +37,9 @@ export function FeedbackSection({
 
   const handleSubmitBrand = (brandName: string) => {
     hapticLight();
-    setStage('done');
     onWrong(brandName.trim());
   };
 
-  // Кандидаты для чипов в форме «какой реальный бренд»:
-  //   1) гипотеза модели (если есть) — она часто угадывает почти верно;
-  //   2) similar_brands — следующие по близости;
-  //   3) дедуп + макс 6 чипов.
   const candidates = Array.from(
     new Set(
       [brandHypothesis, ...similarBrands.map((b) => b.name)]
@@ -54,18 +48,9 @@ export function FeedbackSection({
     ),
   ).slice(0, 6);
 
-  if (stage === 'done') {
-    return (
-      <section className="feedback-card feedback-done">
-        <span className="feedback-check">✓</span>
-        <p>Спасибо за оценку — это поможет нам делать распознавание точнее.</p>
-      </section>
-    );
-  }
-
   if (stage === 'wrong-form') {
     return (
-      <section className="feedback-card">
+      <section className="feedback-pill feedback-pill--expanded">
         <div className="feedback-heading">
           <p className="eyebrow">А что это на самом деле?</p>
           <h3>Подскажи бренд</h3>
@@ -115,19 +100,18 @@ export function FeedbackSection({
     );
   }
 
-  // stage === 'ask'
+  // stage === 'ask' — компактная pill между ResultHero и блоками магазинов
   return (
-    <section className="feedback-card">
-      <div className="feedback-heading">
-        <p className="eyebrow">Оценка</p>
-        <h3>{isKnownBrand(brand) ? 'Распознали правильно?' : 'Ты знаешь что это?'}</h3>
-      </div>
-      <div className="feedback-actions">
-        <button type="button" className="feedback-btn correct" onClick={handleCorrect}>
-          ✓ {isKnownBrand(brand) ? 'Да, это оно' : 'Да, это нашёл'}
+    <section className="feedback-pill" role="group" aria-label="Оценка распознавания">
+      <span className="feedback-pill__title">
+        {isKnownBrand(brand) ? '🤔 Распознали правильно?' : '🤔 Знаешь что это?'}
+      </span>
+      <div className="feedback-pill__actions">
+        <button type="button" className="feedback-pill-btn correct" onClick={handleCorrect}>
+          ✓ Да
         </button>
-        <button type="button" className="feedback-btn wrong" onClick={handleWrong}>
-          ✗ {isKnownBrand(brand) ? 'Не то' : 'Подскажу бренд'}
+        <button type="button" className="feedback-pill-btn wrong" onClick={handleWrong}>
+          ✗ Нет
         </button>
       </div>
     </section>
