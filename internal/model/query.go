@@ -25,19 +25,77 @@ type Query struct {
 	CreatedAt    time.Time       `json:"created_at" db:"created_at"`
 }
 
+// SimilarItem — конкретный похожий товар с маркетплейса (Google Lens / WB API).
+// Хранится в JSONB-колонке queries.similar_items.
+type SimilarItem struct {
+	ID          string `json:"id"`
+	Brand       string `json:"brand"`         // источник: "Wildberries" / "Ozon" / "Avito" / "Lamoda"
+	Title       string `json:"title"`         // название товара
+	Price       string `json:"price"`         // отформатированная цена "1899 ₽"
+	Marketplace string `json:"marketplace"`   // площадка для отображения
+	ImageURL    string `json:"image_url,omitempty"` // прямая ссылка на картинку товара
+	ShopURL     string `json:"shop_url,omitempty"`  // прямая ссылка на товар (deeplink)
+}
+
 type VisionResult struct {
-	Brand            string   `json:"brand"`
-	BrandConfidence  string   `json:"brand_confidence"`
-	ConfidenceScore  int      `json:"confidence_score"` // 0-100
-	Category         string   `json:"category"`
-	Color            string   `json:"color"`
-	Style            string   `json:"style"`
-	Details          string   `json:"details"`
-	SearchQuery      string   `json:"search_query"`
-	SearchQueries    []string `json:"search_queries"`   // до 5 альтернативных запросов
-	SimilarBrands    []string `json:"similar_brands"`
-	Market           string   `json:"market"`           // USA/Japan/Korea/Europe/Global
-	EstimatedPrice   string   `json:"estimated_price_range"`
-	BestMarketplaces []string `json:"best_marketplaces"`
-	Description      string   `json:"description,omitempty"` // CoT Stage 1 visual description
+	// ─── Базовая идентификация ──────────────────────────────────
+	Brand           string `json:"brand"`
+	BrandConfidence string `json:"brand_confidence"`
+	ConfidenceScore int    `json:"confidence_score"` // 0-100
+	Category        string `json:"category"`
+	Color           string `json:"color"`
+	Style           string `json:"style"`
+	Details         string `json:"details"`
+
+	// ─── Подсказки для уточнения поиска ─────────────────────────
+	GenderHint string `json:"gender_hint,omitempty"` // мужское / женское / унисекс
+	SeasonHint string `json:"season_hint,omitempty"` // лето / зима / демисезон / всесезонное
+
+	// ─── Две ветки поиска (новая dual-segment схема) ────────────
+	BrandQueries   []string `json:"brand_queries,omitempty"`    // EN, для Poizon/Brandshop/Sneakerhead
+	StyleQueriesRU []string `json:"style_queries_ru,omitempty"` // RU без бренда, для WB/Ozon/Avito
+
+	// ─── Две цены в рублях ──────────────────────────────────────
+	PriceOriginalRub string `json:"price_original_rub,omitempty"` // "6500-9000"
+	PriceDupeRub     string `json:"price_dupe_rub,omitempty"`     // "1200-2500"
+
+	// ─── Два блока магазинов ────────────────────────────────────
+	ShopsOriginal []string `json:"shops_original,omitempty"` // Poizon, Brandshop, Sneakerhead, Lamoda
+	ShopsDupe     []string `json:"shops_dupe,omitempty"`     // Wildberries, Ozon, Avito
+
+	// ─── Похожие конкретные модели (наполняют similar_items) ───
+	SimilarItems []SimilarItem `json:"similar_items,omitempty"`
+
+	SimilarBrands []string `json:"similar_brands,omitempty"`
+	Market        string   `json:"market,omitempty"`
+
+	// ─── Legacy-поля (заполняются автоматически для старого фронта) ────
+	// Не запрашиваются у модели напрямую — backfill'ятся из новых полей
+	// в VisionResult.BackfillLegacy() после парсинга JSON.
+	SearchQuery      string   `json:"search_query,omitempty"`
+	SearchQueries    []string `json:"search_queries,omitempty"`
+	EstimatedPrice   string   `json:"estimated_price_range,omitempty"`
+	BestMarketplaces []string `json:"best_marketplaces,omitempty"`
+	Description      string   `json:"description,omitempty"`
+}
+
+// BackfillLegacy заполняет старые поля (SearchQuery, SearchQueries, EstimatedPrice,
+// BestMarketplaces) из новых, чтобы текущий фронт продакшена продолжал работать
+// без изменений, пока мы не обновим UI под dual-segment.
+func (r *VisionResult) BackfillLegacy() {
+	if len(r.SearchQueries) == 0 {
+		r.SearchQueries = append(r.SearchQueries, r.BrandQueries...)
+	}
+	if r.SearchQuery == "" && len(r.BrandQueries) > 0 {
+		r.SearchQuery = r.BrandQueries[0]
+	}
+	if r.EstimatedPrice == "" && r.PriceOriginalRub != "" {
+		r.EstimatedPrice = r.PriceOriginalRub + " ₽"
+	}
+	if len(r.BestMarketplaces) == 0 {
+		merged := make([]string, 0, len(r.ShopsOriginal)+len(r.ShopsDupe))
+		merged = append(merged, r.ShopsOriginal...)
+		merged = append(merged, r.ShopsDupe...)
+		r.BestMarketplaces = merged
+	}
 }

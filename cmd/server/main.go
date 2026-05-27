@@ -131,8 +131,8 @@ func main() {
 			r.Get("/history", historyHandler.List)
 			r.Delete("/history/{id}", historyHandler.Delete)
 
-			// Анализ с rate limiting
-			r.With(middleware.RateLimit(rdb)).Post("/image/analyze", imageHandler.Analyze)
+			// Анализ с rate limiting (DAILY_QUERY_LIMIT=0 отключает лимит)
+			r.With(middleware.RateLimit(rdb, cfg.Server.DailyQueryLimit)).Post("/image/analyze", imageHandler.Analyze)
 		})
 	})
 

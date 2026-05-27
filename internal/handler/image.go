@@ -100,7 +100,7 @@ func (h *ImageHandler) Analyze(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// runVision calls Claude Vision (two-stage CoT) and saves the result.
+// runVision calls Claude Vision and saves the result.
 // If confidence < 50, automatically runs a style-focused second request.
 func (h *ImageHandler) runVision(queryID, userID int64, img *service.ProcessedImage) {
 	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
@@ -120,18 +120,22 @@ func (h *ImageHandler) runVision(queryID, userID int64, img *service.ProcessedIm
 		if err != nil {
 			log.Printf("style fallback query %d: %v", queryID, err)
 		} else {
-			if len(sr.SearchQueries) > 0 {
-				result.SearchQueries = sr.SearchQueries
+			if len(sr.StyleQueriesRU) > 0 {
+				result.StyleQueriesRU = sr.StyleQueriesRU
+			}
+			if sr.PriceDupeRub != "" {
+				result.PriceDupeRub = sr.PriceDupeRub
+			}
+			if len(sr.ShopsDupe) > 0 {
+				result.ShopsDupe = sr.ShopsDupe
 			}
 			if len(sr.SimilarBrands) > 0 {
 				result.SimilarBrands = sr.SimilarBrands
 			}
-			if len(sr.BestMarketplaces) > 0 {
-				result.BestMarketplaces = sr.BestMarketplaces
-			}
 			if sr.StyleDescription != "" {
 				result.Details = result.Details + " " + sr.StyleDescription
 			}
+			result.BackfillLegacy()
 		}
 	}
 

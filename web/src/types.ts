@@ -26,6 +26,8 @@ export interface SimilarItem {
   title: string;
   price: string;
   reason: string;
+  imageUrl?: string;
+  shopUrl?: string;
 }
 
 export interface BrandOption {

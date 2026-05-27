@@ -19,72 +19,90 @@ const (
 	claudeModel   = "anthropic/claude-sonnet-4-6"
 )
 
-var visionPrompt = `Ты — эксперт по визуальной идентификации streetwear-брендов. Проанализируй фото одежды и верни ТОЛЬКО валидный JSON без markdown и пояснений.
+// visionPrompt — компактный dual-segment промпт. Возвращает ДВА типа запросов:
+// brand_queries (EN, для Poizon/Brandshop) и style_queries_ru (RU, для WB/Ozon).
+// ЦА: 14-25, СНГ. ~70% — dupe на WB, ~30% — оригинал.
+var visionPrompt = `Эксперт по streetwear и одежде для СНГ. Проанализируй фото, верни ТОЛЬКО JSON.
 
-## ШАГ 1 — ИЩИ МАРКЕРЫ БРЕНДА
-Последовательно проверь:
-- Логотип, wordmark, надпись: расположение (центр груди / рукав / спина / левая грудь / шея), шрифт (serif/sans/script/block), цвет
-- Бирка на вороте, тканая этикетка, навесная бирка — прочитай текст если видно
-- Нашивка, патч, вышивка, шелкография, резиновый лого
-- Карманы: тип и расположение (нагрудный / карго / кенгуру / прорезной)
-- Молния: цвет, YKK или брендовый пуллер
-- Силуэт: оверсайз / boxy / slim / drop-shoulder / regular
-- Ткань: флис / нейлон / деним / хлопок / tech-fabric / вельвет / шерсть
-- Паттерн: однотонный / графика / камуфляж / полосы / тай-дай
-- Характерные детали: Supreme box logo, Stüssy script, TNF лого, Carhartt тройная строчка, Palace triangle, BAPE камуфляж, Jordan Jumpman
+## ИДЕНТИФИКАЦИЯ БРЕНДА
+Ищи маркеры по приоритету: логотип/wordmark (расположение, шрифт) → бирка на вороте → нашивка/патч/принт → силуэт и крой → характерные детали (Supreme box logo, Stüssy script, TNF лого, Carhartt тройная строчка, Palace triangle, BAPE камуфляж, Jordan Jumpman, Corteiz Alcatraz).
 
-## ШАГ 2 — ОПРЕДЕЛИ ГРУППУ
-STREETWEAR CORE: Supreme, Stüssy, Palace, BAPE, HUF, Pleasures, Awake NY, Noah NYC, ALD, Madhappy, Kith, Brain Dead, CPFM
-LUXURY STREET: Off-White, Vetements, Balenciaga, Rick Owens, Maison Margiela, Acne Studios, Stone Island, C.P. Company, 1017 ALYX 9SM, Sacai
-WORKWEAR/HERITAGE: Carhartt WIP, Dickies, Wrangler, Levi's, Woolrich, Columbia, Filson, Alpha Industries
-OUTDOOR/GORPCORE: The North Face, Arc'teryx, Patagonia, Salomon, Mammut, Gramicci, Snow Peak, Norrøna
-SPORT: Nike, Adidas, Jordan Brand, New Balance, ASICS, Puma, Reebok, Saucony, On Running
-SKATE: Vans, Thrasher, Santa Cruz, Polar Skate Co., Fucking Awesome, Quasi, Spitfire, Emerica
-JAPANESE: Neighborhood, Visvim, Wtaps, Undercover, CDG, Engineered Garments, Kapital, Needles, Human Made
-KOREAN/ASIAN: Ader Error, Wooyoungmi, Post Archive Faction, Gentle Monster
-ESSENTIALS/FOG: Fear of God, Essentials (FOG)
-COLLAB-HEAVY: Travis Scott x Nike, Yeezy, Drew House, Rhude, Amiri, Chrome Hearts, Marcelo Miracles
-RUSSIAN/CIS: Кошмар, Dead Dynasty, Юность, GATE31, 12storeez, Syndicate, Molodost, Свобода, Волчок, Эндорфин, Sorry I Am Not, Outlaw Moscow, Вещдок, Vне, Sputnik 1985, Fake Moscow, Anteater, Codered, Back Side, Anteater, Iriedaily Russia, Converse Russia collab
-MASS MARKET: Zara, H&M, Uniqlo, Pull&Bear, ASOS
+Группы брендов (для контекста):
+- STREETWEAR: Supreme, Stüssy, Palace, BAPE, HUF, Kith, Corteiz, Trapstar, Fear of God, Essentials
+- LUXURY: Off-White, Balenciaga, Rick Owens, Margiela, Stone Island, C.P. Company, Sacai
+- WORKWEAR: Carhartt WIP, Dickies, Levi's, Woolrich, Columbia
+- OUTDOOR: The North Face, Arc'teryx, Patagonia, Salomon, Gramicci
+- SPORT: Nike, Adidas, Jordan, New Balance, ASICS, Puma
+- JAPANESE: Neighborhood, Visvim, Wtaps, Undercover, CDG, Kapital, Human Made
+- COLLABS: Travis Scott × Nike, Yeezy, Drew House, Rhude, Chrome Hearts
+- RUSSIAN/CIS: Кошмар, Юность, Volchok, Anteater, Codered, Sputnik 1985
+- MASS: Zara, H&M, Uniqlo
 
-## ПРАВИЛА
-- Если фото крупноплановое (кроп логотипа/детали) — сосредоточься только на видимых элементах, не ищи силуэт
-- confidence_score: 90-100 = вижу логотип/бирку; 70-89 = характерные детали; 50-69 = стиль/силуэт; 30-49 = предположение; 0-29 = нельзя определить
-- Если confidence_score < 50: brand = "unknown"
-- Не выдумывай бренд — честный "unknown" лучше неверного угадывания
-- search_query и search_queries — ТОЛЬКО на английском (для Grailed/StockX/Poizon)
-- Все остальные текстовые поля — НА РУССКОМ
+## УВЕРЕННОСТЬ
+- 90-100: видна бирка/логотип
+- 70-89: характерные детали
+- 50-69: только стиль/силуэт
+- < 50: brand = "unknown", brand_queries = []
+Не выдумывай бренд — "unknown" лучше неверного угадывания.
+
+## ЗАПРОСЫ
+
+### brand_queries (EN, 2-3 шт) — для Poizon/Brandshop
+Точные брендовые: "Stussy basic stock logo hoodie black", "Nike Tech Fleece full zip black".
+Если brand = "unknown" → [].
+
+### style_queries_ru (RU, 3-4 шт) — для Wildberries/Ozon/Avito — ВСЕГДА заполнять
+5-7 слов, БЕЗ названия бренда. Структура: категория + пол + цвет/принт + материал/силуэт.
+Хорошие примеры:
+- "худи мужское оверсайз чёрное плотный хлопок"
+- "ветровка водоотталкивающая мужская чёрная карманы карго"
+- "кроссовки мужские белые низкие толстая подошва"
+Избегай общих фраз ("мужская одежда", "стильная куртка") — выдача WB будет мусорной.
+
+## ЦЕНЫ (В РУБЛЯХ, "MIN-MAX" без ₽)
+- price_original_rub — оригинал на Poizon (+25-40% посредник) / Brandshop. Пусто если unknown.
+- price_dupe_rub — аналог на WB/Ozon. ВСЕГДА заполнять.
+Примеры: худи Stussy → original "6500-9000", dupe "1200-2500". Nike Tech Fleece → original "12000-16000", dupe "1800-3500".
+
+## МАГАЗИНЫ
+- shops_original (2-3): Poizon, Brandshop, Sneakerhead, Lamoda. Пусто если unknown.
+- shops_dupe (2-3): Wildberries, Ozon, Avito.
+
+## ЯЗЫК
+brand — латиница; market — USA/Japan/Korea/Europe/Russia/Global/Mass-market; остальные текстовые поля — русский.
 
 ## ФОРМАТ — верни ТОЛЬКО этот JSON:
 {
-  "brand": "точное название бренда или unknown",
+  "brand": "название или unknown",
   "brand_confidence": "high/medium/low",
   "confidence_score": 75,
-  "category": "худи/куртка/футболка/джинсы/брюки/шорты/кроссовки/кепка/сумка/жилет/кардиган/...",
-  "color": "основной цвет на русском",
-  "style": "streetwear/luxury-street/workwear/outdoor/sport/skate/japanese/korean/casual",
-  "details": "2-3 предложения на русском: какие маркеры найдены, что помешало точному определению",
-  "search_query": "самый точный запрос на английском для Grailed/StockX",
-  "search_queries": ["english query 1", "english query 2", "english query 3", "english query 4", "english query 5"],
+  "category": "худи/куртка/футболка/штаны/кроссовки/кепка/сумка/...",
+  "color": "цвет на русском",
+  "style": "streetwear/luxury/workwear/outdoor/sport/casual",
+  "gender_hint": "мужское/женское/унисекс",
+  "season_hint": "лето/зима/демисезон/всесезонное",
+  "details": "2-3 предложения на русском: что определило бренд или что помешало",
+  "brand_queries": ["EN query 1", "EN query 2"],
+  "style_queries_ru": ["русский запрос 1", "русский запрос 2", "русский запрос 3"],
+  "price_original_rub": "6500-9000",
+  "price_dupe_rub": "1200-2500",
+  "shops_original": ["Poizon", "Brandshop"],
+  "shops_dupe": ["Wildberries", "Ozon", "Avito"],
   "similar_brands": ["бренд1", "бренд2", "бренд3"],
-  "market": "USA/Japan/Korea/Europe/Global/Mass-market",
-  "estimated_price_range": "$XX-$XXX",
-  "best_marketplaces": ["Grailed", "StockX", "GOAT", "Poizon", "Lamoda", "Farfetch"]
+  "market": "USA"
 }`
 
-var stylePrompt = `Бренд не удалось определить (низкая уверенность). Используй визуальные детали с фото и сгенерируй точные поисковые запросы. Верни ТОЛЬКО валидный JSON:
-
-Правила:
-- search_queries — ТОЛЬКО на английском
-- style_description — НА РУССКОМ ЯЗЫКЕ
-- similar_brands — названия брендов латиницей
-
+// stylePrompt — fallback когда confidence_score < 50.
+// Бренд не определён, фокус на RU-запросах под WB/Ozon.
+var stylePrompt = `Бренд не определён. Дай RU-запросы для WB/Ozon/Avito по визуалу. Только JSON:
 {
-  "search_queries": ["5 конкретных запросов на английском для Grailed/StockX/Poizon — стиль, силуэт, цвет, ткань, эпоха"],
-  "style_description": "2-3 предложения на русском: эстетика, эпоха, вайб",
-  "similar_brands": ["5-7 брендов с похожей эстетикой"],
-  "best_marketplaces": ["Grailed", "StockX", "GOAT", "Poizon", "Depop", "Vinted"]
-}`
+  "style_queries_ru": ["русский запрос 1", "русский запрос 2", "русский запрос 3"],
+  "price_dupe_rub": "1200-2500",
+  "shops_dupe": ["Wildberries", "Ozon", "Avito"],
+  "similar_brands": ["3-5 похожих брендов латиницей"],
+  "style_description": "2-3 предложения на русском: эстетика и вайб"
+}
+Правила: style_queries_ru — 5-7 слов, без брендов, структура "категория + пол + цвет/принт + материал".`
 
 type VisionService struct {
 	apiKey string
@@ -110,10 +128,10 @@ type orMessage struct {
 }
 
 type orContent struct {
-	Type         string        `json:"type"`
-	Text         string        `json:"text,omitempty"`
-	ImageURL     *orImageURL   `json:"image_url,omitempty"`
-	CacheControl *orCacheCtrl  `json:"cache_control,omitempty"`
+	Type         string       `json:"type"`
+	Text         string       `json:"text,omitempty"`
+	ImageURL     *orImageURL  `json:"image_url,omitempty"`
+	CacheControl *orCacheCtrl `json:"cache_control,omitempty"`
 }
 
 type orImageURL struct {
@@ -211,11 +229,21 @@ func (s *VisionService) Analyze(ctx context.Context, imageData []byte, mimeType 
 		return nil, fmt.Errorf("parse vision json (%q): %w", rawJSON, err)
 	}
 
+	result.BackfillLegacy()
 	return &result, nil
 }
 
+// StyleResult — выход AnalyzeStyle. Бренда нет, поэтому фокус на dupe-сегменте.
+type StyleResult struct {
+	StyleQueriesRU   []string `json:"style_queries_ru"`
+	PriceDupeRub     string   `json:"price_dupe_rub"`
+	ShopsDupe        []string `json:"shops_dupe"`
+	SimilarBrands    []string `json:"similar_brands"`
+	StyleDescription string   `json:"style_description"`
+}
+
 // AnalyzeStyle is called when confidence_score < 50.
-func (s *VisionService) AnalyzeStyle(ctx context.Context, description string) (*styleResult, error) {
+func (s *VisionService) AnalyzeStyle(ctx context.Context, description string) (*StyleResult, error) {
 	rawJSON, err := s.callAPI(ctx, []orMessage{
 		{
 			Role: "user",
@@ -236,18 +264,11 @@ func (s *VisionService) AnalyzeStyle(ctx context.Context, description string) (*
 		return nil, fmt.Errorf("style fallback: %w", err)
 	}
 
-	var sr styleResult
+	var sr StyleResult
 	if err := json.Unmarshal([]byte(cleanJSON(rawJSON)), &sr); err != nil {
 		return nil, fmt.Errorf("parse style json (%q): %w", rawJSON, err)
 	}
 	return &sr, nil
-}
-
-type styleResult struct {
-	SearchQueries    []string `json:"search_queries"`
-	StyleDescription string   `json:"style_description"`
-	SimilarBrands    []string `json:"similar_brands"`
-	BestMarketplaces []string `json:"best_marketplaces"`
 }
 
 func cleanJSON(s string) string {

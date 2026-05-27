@@ -96,25 +96,43 @@ export async function deleteHistoryItem(id: number): Promise<void> {
 }
 
 export const MARKETPLACE_URLS: Record<string, (q: string) => string> = {
+  // ─── RU dupe-сегмент (~70% юзеров) — искать ПОХОЖЕЕ ДЕШЕВЛЕ ───
+  'Wildberries': q => `https://www.wildberries.ru/catalog/0/search.aspx?search=${encodeURIComponent(q)}`,
+  'Ozon':        q => `https://www.ozon.ru/search/?text=${encodeURIComponent(q)}&from_global=true`,
+  'Avito':       q => `https://www.avito.ru/rossiya/odezhda_obuv_aksessuary?q=${encodeURIComponent(q)}`,
+
+  // ─── RU оригинал-сегмент (~30% юзеров) — искать ОРИГИНАЛ ───
+  'Brandshop':   q => `https://brandshop.ru/search/?q=${encodeURIComponent(q)}`,
+  'Sneakerhead': q => `https://sneakerhead.ru/search/?q=${encodeURIComponent(q)}`,
+  'Lamoda':      q => `https://www.lamoda.ru/catalogsearch/result/?q=${encodeURIComponent(q)}`,
+  'Poizon':      _ => `https://www.poizon.com/`,
+
+  // ─── Глобальные (оставлены для редких случаев / истории) ───
   'Grailed':  q => `https://www.grailed.com/search?query=${encodeURIComponent(q)}`,
   'StockX':   q => `https://stockx.com/search?s=${encodeURIComponent(q)}`,
   'GOAT':     q => `https://www.goat.com/search?query=${encodeURIComponent(q)}`,
-  'Poizon':   _  => `https://www.poizon.com/`,
   'Farfetch': q => `https://www.farfetch.com/ru/shopping/search/items.aspx?q=${encodeURIComponent(q)}`,
-  'Lamoda':   q => `https://www.lamoda.ru/catalogsearch/result/?q=${encodeURIComponent(q)}`,
   'Depop':    q => `https://www.depop.com/search/?q=${encodeURIComponent(q)}`,
   'Vinted':   q => `https://www.vinted.ru/catalog?search_text=${encodeURIComponent(q)}`,
 };
 
 const MARKETPLACE_TYPES: Record<string, StoreLink['type']> = {
-  'Grailed': 'Ресейл',
-  'Depop':   'Ресейл',
-  'Vinted':  'Ресейл',
-  'StockX':  'Маркетплейс',
-  'GOAT':    'Маркетплейс',
-  'Poizon':  'Маркетплейс',
-  'Farfetch':'Маркетплейс',
-  'Lamoda':  'Маркетплейс',
+  // RU dupe
+  'Wildberries': 'Маркетплейс',
+  'Ozon':        'Маркетплейс',
+  'Avito':       'Ресейл',
+  // RU оригинал
+  'Brandshop':   'Маркетплейс',
+  'Sneakerhead': 'Маркетплейс',
+  'Lamoda':      'Маркетплейс',
+  'Poizon':      'Маркетплейс',
+  // Global
+  'Grailed':  'Ресейл',
+  'Depop':    'Ресейл',
+  'Vinted':   'Ресейл',
+  'StockX':   'Маркетплейс',
+  'GOAT':     'Маркетплейс',
+  'Farfetch': 'Маркетплейс',
 };
 
 export function mapApiQueryToResult(query: ApiQuery): DetectionResult {
@@ -167,6 +185,8 @@ export function mapApiQueryToResult(query: ApiQuery): DetectionResult {
       title: item.title,
       price: item.price,
       reason: item.marketplace,
+      imageUrl: item.image_url,
+      shopUrl: item.shop_url,
     })),
     similarBrands,
   };

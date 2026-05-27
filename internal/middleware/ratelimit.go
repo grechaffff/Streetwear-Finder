@@ -9,11 +9,16 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-const dailyQueryLimit = 15
-
-func RateLimit(rdb *redis.Client) func(http.Handler) http.Handler {
+// RateLimit ограничивает количество запросов на пользователя в сутки.
+// limit <= 0 — лимит отключён (для dev / тестов).
+func RateLimit(rdb *redis.Client, limit int) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if limit <= 0 {
+				next.ServeHTTP(w, r)
+				return
+			}
+
 			userID, ok := GetUserID(r)
 			if !ok {
 				next.ServeHTTP(w, r)
@@ -29,7 +34,7 @@ func RateLimit(rdb *redis.Client) func(http.Handler) http.Handler {
 			if count == 1 {
 				rdb.Expire(context.Background(), key, 25*time.Hour)
 			}
-			if count > dailyQueryLimit {
+			if count > int64(limit) {
 				http.Error(w, "daily limit exceeded", http.StatusTooManyRequests)
 				return
 			}

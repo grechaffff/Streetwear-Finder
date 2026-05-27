@@ -16,7 +16,8 @@ type Config struct {
 }
 
 type ServerConfig struct {
-	Port string
+	Port            string
+	DailyQueryLimit int
 }
 
 type PostgresConfig struct {
@@ -51,10 +52,12 @@ type ClaudeConfig struct {
 
 func Load() (*Config, error) {
 	redisDB, _ := strconv.Atoi(getEnv("REDIS_DB", "0"))
+	dailyLimit, _ := strconv.Atoi(getEnv("DAILY_QUERY_LIMIT", "15"))
 
 	cfg := &Config{
 		Server: ServerConfig{
-			Port: getEnv("SERVER_PORT", "8080"),
+			Port:            getEnv("SERVER_PORT", "8080"),
+			DailyQueryLimit: dailyLimit,
 		},
 		Postgres: PostgresConfig{
 			DSN: getEnv("POSTGRES_DSN", ""),

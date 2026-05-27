@@ -30,15 +30,25 @@ func (r *QueryRepository) Create(ctx context.Context, userID int64, imageURL str
 }
 
 func (r *QueryRepository) UpdateResult(ctx context.Context, id int64, result *model.VisionResult, processingMS int) error {
+	similar := result.SimilarItems
+	if similar == nil {
+		similar = []model.SimilarItem{}
+	}
+	similarJSON, err := json.Marshal(similar)
+	if err != nil {
+		return err
+	}
+
 	resultJSON, err := json.Marshal(result)
 	if err != nil {
 		return err
 	}
+
 	_, err = r.db.Exec(ctx, `
 		UPDATE queries
-		SET result = $1, status = 'done', processing_ms = $2
-		WHERE id = $3
-	`, resultJSON, processingMS, id)
+		SET result = $1, similar_items = $2, status = 'done', processing_ms = $3
+		WHERE id = $4
+	`, resultJSON, similarJSON, processingMS, id)
 	return err
 }
 

@@ -1,0 +1,25 @@
+-- 005_dual_segment.sql
+-- Расширение vision result для dual-segment стратегии (RU dupe + оригинал).
+-- Схема таблиц НЕ меняется — все новые поля хранятся в существующих JSONB-колонках
+-- queries.result и queries.similar_items. Эта миграция носит документационный
+-- характер: фиксирует контракт данных.
+--
+-- Новые поля в queries.result (см. internal/model/query.go: VisionResult):
+--   brand_queries        TEXT[] — английские брендовые запросы для Poizon / Brandshop / Sneakerhead
+--   style_queries_ru     TEXT[] — русские стилевые запросы БЕЗ бренда для WB / Ozon / Avito
+--   price_original_rub   TEXT   — диапазон цены оригинала в рублях, формат "6500-9000"
+--   price_dupe_rub       TEXT   — диапазон цены аналога в рублях, формат "1200-2500"
+--   shops_original       TEXT[] — рекомендуемые магазины оригинала (Poizon, Brandshop, Sneakerhead)
+--   shops_dupe           TEXT[] — рекомендуемые магазины аналога   (Wildberries, Ozon, Avito)
+--   gender_hint          TEXT   — мужское / женское / унисекс
+--   season_hint          TEXT   — лето / зима / демисезон / всесезонное
+--
+-- Колонка queries.similar_items наполняется конкретными аналогами на WB/Ozon:
+--   [{ id, brand, title, price, marketplace, search_query_ru }]
+--
+-- Старые поля (search_query, search_queries, best_marketplaces, estimated_price_range)
+-- оставлены для обратной совместимости со старым фронтом — заполняются автоматически
+-- из новых полей в коде (см. VisionResult.BackfillLegacy в internal/service/vision.go).
+--
+-- Никаких ALTER TABLE / CREATE INDEX — JSONB не требует миграции схемы.
+SELECT 1;
