@@ -103,7 +103,9 @@ func (h *ImageHandler) Analyze(w http.ResponseWriter, r *http.Request) {
 // runVision calls Claude Vision and saves the result.
 // If confidence < 50, automatically runs a style-focused second request.
 func (h *ImageHandler) runVision(queryID, userID int64, img *service.ProcessedImage) {
-	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
+	// 60с покрывает Sonnet (10-15с) + retry (10-15с) + style fallback (3-6с)
+	// с большим запасом. 180с было fail-slow — зависшие горутины копились.
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
 	start := time.Now()
@@ -154,9 +156,14 @@ func (h *ImageHandler) runVision(queryID, userID int64, img *service.ProcessedIm
 			if sr.StyleDescription != "" {
 				result.Details = result.Details + " " + sr.StyleDescription
 			}
-			result.BackfillLegacy()
 		}
 	}
+
+	// Магазины, цены, маркет — из статического каталога, а не от модели.
+	// Делается после всех Vision-вызовов и до BackfillLegacy, чтобы legacy-поля
+	// тоже подтянули корректные shops/price.
+	service.EnrichResult(result)
+	result.BackfillLegacy()
 
 	ms := int(time.Since(start).Milliseconds())
 	if err := h.queries.UpdateResult(ctx, queryID, result, ms); err != nil {

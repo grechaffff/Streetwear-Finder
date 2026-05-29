@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"image"
-	"image/color"
 	"image/jpeg"
 	_ "image/png"
 
@@ -13,12 +12,14 @@ import (
 )
 
 const (
-	maxDimension = 1920
+	// maxDimension — нативный размер Claude vision (1568px по длинной стороне).
+	// Выше — модель сама даунсемплит, мы тратим лишний трафик и CPU.
+	maxDimension = 1568
 	minDimension = 640 // upscale crops smaller than this for better AI recognition
-	jpegQuality  = 92
+	jpegQuality  = 85  // 85 ≈ визуально неотличимо от 92 но файл на 25-35% меньше
 )
 
-// ProcessedImage — результат обработки: всегда JPEG, не больше 1920px по длинной стороне.
+// ProcessedImage — результат обработки: JPEG, не больше maxDimension по длинной стороне.
 type ProcessedImage struct {
 	Data     []byte
 	MIMEType string
@@ -41,10 +42,13 @@ func DetectMIME(data []byte) (string, error) {
 	}
 }
 
-// ProcessImage валидирует формат, ресайзит если нужно, конвертирует в JPEG 88%.
-// Если фото уже меньше maxDimension — просто re-encode для нормализации.
+// ProcessImage валидирует формат, ресайзит при необходимости, отдаёт JPEG.
+// Fast-path: если вход уже JPEG в пределах [minDimension, maxDimension] —
+// возвращаем исходные байты без декодирования и перекодирования (экономит
+// 100-300мс на типичных фото из камеры телефона).
 func ProcessImage(data []byte) (*ProcessedImage, error) {
-	if _, err := DetectMIME(data); err != nil {
+	mime, err := DetectMIME(data)
+	if err != nil {
 		return nil, err
 	}
 
@@ -56,14 +60,19 @@ func ProcessImage(data []byte) (*ProcessedImage, error) {
 	bounds := img.Bounds()
 	w, h := bounds.Dx(), bounds.Dy()
 
-	isSmall := w < minDimension && h < minDimension
-	if w > maxDimension || h > maxDimension {
-		img = scaleDown(img, w, h)
-	} else if isSmall {
-		img = scaleUp(img, w, h)
+	tooBig := w > maxDimension || h > maxDimension
+	tooSmall := w < minDimension && h < minDimension
+
+	// Fast-path: уже JPEG в нужных границах — отдаём как есть.
+	if mime == "image/jpeg" && !tooBig && !tooSmall {
+		return &ProcessedImage{Data: data, MIMEType: "image/jpeg"}, nil
 	}
 
-	img = enhanceForVision(img, isSmall)
+	if tooBig {
+		img = scaleDown(img, w, h)
+	} else if tooSmall {
+		img = scaleUp(img, w, h)
+	}
 
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: jpegQuality}); err != nil {
@@ -71,90 +80,6 @@ func ProcessImage(data []byte) (*ProcessedImage, error) {
 	}
 
 	return &ProcessedImage{Data: buf.Bytes(), MIMEType: "image/jpeg"}, nil
-}
-
-// enhanceForVision sharpens and boosts contrast to improve brand logo legibility.
-// Small images (upscaled crops) get stronger sharpening since they tend to be blurry.
-func enhanceForVision(src image.Image, isSmall bool) image.Image {
-	contrastFactor := 1.15
-	if isSmall {
-		src = sharpen(src) // double sharpen pass for upscaled crops
-		contrastFactor = 1.25
-	}
-	return adjustContrast(sharpen(src), contrastFactor)
-}
-
-// sharpen applies a 3x3 unsharp kernel [0,-1,0 / -1,5,-1 / 0,-1,0].
-func sharpen(src image.Image) image.Image {
-	b := src.Bounds()
-	dst := image.NewRGBA(b)
-	kernel := [3][3]float64{
-		{0, -1, 0},
-		{-1, 5, -1},
-		{0, -1, 0},
-	}
-	for y := b.Min.Y; y < b.Max.Y; y++ {
-		for x := b.Min.X; x < b.Max.X; x++ {
-			var r, g, bl float64
-			for ky := -1; ky <= 1; ky++ {
-				for kx := -1; kx <= 1; kx++ {
-					nx := clampInt(x+kx, b.Min.X, b.Max.X-1)
-					ny := clampInt(y+ky, b.Min.Y, b.Max.Y-1)
-					cr, cg, cb, _ := src.At(nx, ny).RGBA()
-					k := kernel[ky+1][kx+1]
-					r += float64(cr>>8) * k
-					g += float64(cg>>8) * k
-					bl += float64(cb>>8) * k
-				}
-			}
-			_, _, _, oa := src.At(x, y).RGBA()
-			dst.SetRGBA(x, y, color.RGBA{
-				R: clampUint8(r),
-				G: clampUint8(g),
-				B: clampUint8(bl),
-				A: uint8(oa >> 8),
-			})
-		}
-	}
-	return dst
-}
-
-// adjustContrast scales pixel values around midpoint 128 by factor.
-func adjustContrast(src image.Image, factor float64) image.Image {
-	b := src.Bounds()
-	dst := image.NewRGBA(b)
-	for y := b.Min.Y; y < b.Max.Y; y++ {
-		for x := b.Min.X; x < b.Max.X; x++ {
-			r, g, bl, a := src.At(x, y).RGBA()
-			dst.SetRGBA(x, y, color.RGBA{
-				R: clampUint8((float64(r>>8)-128)*factor + 128),
-				G: clampUint8((float64(g>>8)-128)*factor + 128),
-				B: clampUint8((float64(bl>>8)-128)*factor + 128),
-				A: uint8(a >> 8),
-			})
-		}
-	}
-	return dst
-}
-
-func clampInt(v, lo, hi int) int {
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
-}
-
-func clampUint8(v float64) uint8 {
-	if v < 0 {
-		return 0
-	}
-	if v > 255 {
-		return 255
-	}
-	return uint8(v)
 }
 
 // scaleUp увеличивает маленькие кропы до minDimension по длинной стороне.

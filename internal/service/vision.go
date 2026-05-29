@@ -19,24 +19,26 @@ const (
 	claudeModel   = "anthropic/claude-sonnet-4-6"
 )
 
-// visionPrompt — компактный dual-segment промпт. Возвращает ДВА типа запросов:
-// brand_queries (EN, для Poizon/Brandshop) и style_queries_ru (RU, для WB/Ozon).
-// ЦА: 14-25, СНГ. ~70% — dupe на WB, ~30% — оригинал.
+// visionPrompt — основной промпт. Фокус ТОЛЬКО на распознавании и поисковых
+// запросах. Магазины, цены, маркет — НЕ просим у модели: они подставляются на
+// бэке из catalog.go. Это экономит ~150 output-токенов (2-4 секунды) и
+// убирает галлюцинации цен.
 var visionPrompt = `Эксперт по streetwear и одежде для СНГ. Проанализируй фото, верни ТОЛЬКО JSON.
 
 ## ИДЕНТИФИКАЦИЯ БРЕНДА
 Ищи маркеры по приоритету: логотип/wordmark (расположение, шрифт) → бирка на вороте → нашивка/патч/принт → силуэт и крой → характерные детали (Supreme box logo, Stüssy script, TNF лого, Carhartt тройная строчка, Palace triangle, BAPE камуфляж, Jordan Jumpman, Corteiz Alcatraz).
 
 Группы брендов (для контекста):
-- STREETWEAR: Supreme, Stüssy, Palace, BAPE, HUF, Kith, Corteiz, Trapstar, Fear of God, Essentials
-- LUXURY: Off-White, Balenciaga, Rick Owens, Margiela, Stone Island, C.P. Company, Sacai
-- WORKWEAR: Carhartt WIP, Dickies, Levi's, Woolrich, Columbia
-- OUTDOOR: The North Face, Arc'teryx, Patagonia, Salomon, Gramicci
-- SPORT: Nike, Adidas, Jordan, New Balance, ASICS, Puma
-- JAPANESE: Neighborhood, Visvim, Wtaps, Undercover, CDG, Kapital, Human Made
-- COLLABS: Travis Scott × Nike, Yeezy, Drew House, Rhude, Chrome Hearts
-- RUSSIAN/CIS: Кошмар, Юность, Volchok, Anteater, Codered, Sputnik 1985
-- MASS: Zara, H&M, Uniqlo
+- STREETWEAR: Supreme, Stüssy, Palace, BAPE, HUF, Kith, Corteiz, Trapstar, Fear of God, Essentials, Drew House, ASSC, Patta, Aimé Leon Dore
+- LUXURY: Off-White, Balenciaga, Rick Owens, Margiela, Stone Island, C.P. Company, Sacai, Acne, Jacquemus, Loewe, Gucci, Prada, LV, Dior, Burberry, Moncler
+- LUXURY-STREET: Rhude, Chrome Hearts, Amiri, Vetements, Heron Preston, A Cold Wall, Y-3
+- WORKWEAR: Carhartt WIP, Dickies, Levi's
+- OUTDOOR: The North Face, Arc'teryx, Patagonia, Salomon, Gramicci, Columbia, Snow Peak
+- SPORT: Nike, Adidas, Jordan, New Balance, ASICS, Puma, Converse, Vans, Onitsuka Tiger
+- JAPANESE: Neighborhood, Visvim, Wtaps, Undercover, CDG, Kapital, Human Made, Junya Watanabe
+- COLLABS: Travis Scott × Nike, Yeezy, Drew House
+- RUSSIAN/CIS: Кошмар, Юность, Volchok, Anteater, Codered, Sputnik 1985, Outlaw Moscow
+- MASS: Zara, H&M, Uniqlo, Pull&Bear, Bershka
 
 ## УВЕРЕННОСТЬ — СТРОГИЕ ПРАВИЛА
 - 90-100: видна бирка/логотип
@@ -53,12 +55,10 @@ var visionPrompt = `Эксперт по streetwear и одежде для СНГ
 
 ## ГИПОТЕЗА БРЕНДА (поле brand_hypothesis)
 Когда логотип/бирка не видны, НО ты видишь характерные признаки, которые
-сильно указывают на конкретный бренд (например, бордовые лампасы Amiri,
-оранжевая подкладка Stone Island, шарк-фейс BAPE, шеврон Off-White) —
-поставь предположение в brand_hypothesis (одно название латиницей).
-brand при этом всё равно остаётся "unknown" (нет читаемого маркера).
-Это полезная подсказка юзеру: "возможно X, переснимай ближе".
-Если никакой гипотезы нет — оставь brand_hypothesis пустой строкой.
+сильно указывают на конкретный бренд (бордовые лампасы Amiri, оранжевая
+подкладка Stone Island, шарк-фейс BAPE, шеврон Off-White) — поставь
+предположение в brand_hypothesis (одно название латиницей). brand остаётся
+"unknown" (нет читаемого маркера). Если гипотезы нет — пустая строка.
 
 ## ЗАПРОСЫ
 
@@ -74,17 +74,11 @@ brand при этом всё равно остаётся "unknown" (нет чи�
 - "кроссовки мужские белые низкие толстая подошва"
 Избегай общих фраз ("мужская одежда", "стильная куртка") — выдача WB будет мусорной.
 
-## ЦЕНЫ (В РУБЛЯХ, "MIN-MAX" без ₽)
-- price_original_rub — оригинал на Poizon (+25-40% посредник) / Brandshop. Пусто если unknown.
-- price_dupe_rub — аналог на WB/Ozon. ВСЕГДА заполнять.
-Примеры: худи Stussy → original "6500-9000", dupe "1200-2500". Nike Tech Fleece → original "12000-16000", dupe "1800-3500".
-
-## МАГАЗИНЫ
-- shops_original (2-3): Poizon, Brandshop, Sneakerhead, Lamoda. Пусто если unknown.
-- shops_dupe (2-3): Wildberries, Ozon, Avito.
-
 ## ЯЗЫК
-brand — латиница; market — USA/Japan/Korea/Europe/Russia/Global/Mass-market; остальные текстовые поля — русский.
+brand — латиница (кроме русских брендов: Юность, Кошмар — кириллицей).
+category — одно из: худи / толстовка / футболка / лонгслив / рубашка / куртка / ветровка / пуховик / штаны / джинсы / шорты / кроссовки / ботинки / кепка / шапка / сумка.
+style — одно из: streetwear / luxury / workwear / outdoor / sport / casual.
+Остальные текстовые поля — русский.
 
 ## ФОРМАТ — верни ТОЛЬКО этот JSON:
 {
@@ -92,20 +86,14 @@ brand — латиница; market — USA/Japan/Korea/Europe/Russia/Global/Mass
   "brand_confidence": "high/medium/low",
   "confidence_score": 75,
   "brand_hypothesis": "предположение или пустая строка",
-  "category": "худи/куртка/футболка/штаны/кроссовки/кепка/сумка/...",
-  "color": "цвет на русском",
-  "style": "streetwear/luxury/workwear/outdoor/sport/casual",
+  "category": "худи",
+  "color": "чёрный",
+  "style": "streetwear",
   "gender_hint": "мужское/женское/унисекс",
-  "season_hint": "лето/зима/демисезон/всесезонное",
   "details": "2-3 предложения на русском: что определило бренд или что помешало",
   "brand_queries": ["EN query 1", "EN query 2"],
   "style_queries_ru": ["русский запрос 1", "русский запрос 2", "русский запрос 3"],
-  "price_original_rub": "6500-9000",
-  "price_dupe_rub": "1200-2500",
-  "shops_original": ["Poizon", "Brandshop"],
-  "shops_dupe": ["Wildberries", "Ozon", "Avito"],
-  "similar_brands": ["бренд1", "бренд2", "бренд3"],
-  "market": "USA"
+  "similar_brands": ["бренд1", "бренд2", "бренд3"]
 }`
 
 // brandFocusPrompt — second-pass промпт для пограничной уверенности (30 ≤ score < 60).
@@ -154,26 +142,20 @@ brand_hypothesis (одно название латиницей). brand при э
 бирку чтобы подтвердить". Если никакой гипотезы нет — пустая строка.
 
 ВЕРНИ ТОЛЬКО валидный JSON, без markdown-обёрток и пояснений вокруг.
-Формат такой же, как в первом анализе:
+Формат такой же, как в первом анализе (цены/магазины НЕ нужны — заполнятся на бэке):
 {
   "brand": "название или unknown",
   "brand_confidence": "high/medium/low",
   "confidence_score": 75,
   "brand_hypothesis": "предположение или пустая строка",
-  "category": "...",
-  "color": "...",
-  "style": "...",
-  "gender_hint": "...",
-  "season_hint": "...",
+  "category": "худи",
+  "color": "чёрный",
+  "style": "streetwear",
+  "gender_hint": "мужское",
   "details": "что было дополнительно замечено при втором проходе",
   "brand_queries": ["EN query 1", "EN query 2"],
   "style_queries_ru": ["RU запрос 1", "RU запрос 2", "RU запрос 3"],
-  "price_original_rub": "MIN-MAX",
-  "price_dupe_rub": "MIN-MAX",
-  "shops_original": ["Poizon", "Brandshop"],
-  "shops_dupe": ["Wildberries", "Ozon", "Avito"],
-  "similar_brands": ["..."],
-  "market": "..."
+  "similar_brands": ["..."]
 }`
 
 // stylePrompt — fallback когда confidence_score < 50.
@@ -302,16 +284,21 @@ func (s *VisionService) analyzeWithPrompt(ctx context.Context, imageData []byte,
 	b64 := base64.StdEncoding.EncodeToString(imageData)
 	dataURL := fmt.Sprintf("data:%s;base64,%s", mimeType, b64)
 
+	// Порядок text → image критичен для prompt caching: cache_control стоит на
+	// тексте, поэтому префикс (текст промпта) кешируется на 5 минут. Картинка
+	// идёт после — она уникальна на каждый запрос, кеш не инвалидируется.
+	// При обратном порядке (image → text) префикс содержал бы изменчивую
+	// картинку → кеш бы не работал.
 	rawJSON, err := s.callAPI(ctx, []orMessage{
 		{
 			Role: "user",
 			Content: []orContent{
-				{Type: "image_url", ImageURL: &orImageURL{URL: dataURL}},
 				{
 					Type:         "text",
 					Text:         prompt,
 					CacheControl: &orCacheCtrl{Type: "ephemeral"},
 				},
+				{Type: "image_url", ImageURL: &orImageURL{URL: dataURL}},
 			},
 		},
 	})
@@ -325,7 +312,9 @@ func (s *VisionService) analyzeWithPrompt(ctx context.Context, imageData []byte,
 	}
 
 	result.Normalize()
-	result.BackfillLegacy()
+	// BackfillLegacy НЕ вызываем здесь — её зовёт runVision после EnrichResult,
+	// чтобы legacy-поля (best_marketplaces, estimated_price) получили данные
+	// из каталога, а не пустые строки от ужатого промпта.
 	return &result, nil
 }
 
