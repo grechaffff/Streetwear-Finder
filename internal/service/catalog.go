@@ -896,6 +896,18 @@ func tierFromStyle(s string) string {
 
 // ─── Public API ────────────────────────────────────────────────────
 
+// IsInCatalog true если бренд есть в нашем справочнике. Используется в
+// runVision: для catalog-брендов с conf ≥ 50 можно скипнуть Opus retry —
+// модель уже определила знакомый бренд достаточно уверенно, второй проход
+// статистически не улучшит, только потратит 10-15с и токены.
+func IsInCatalog(brand string) bool {
+	if brand == "" || strings.EqualFold(brand, "unknown") {
+		return false
+	}
+	_, ok := brandCatalog[normalizeBrand(brand)]
+	return ok
+}
+
 // EnrichResult заполняет в VisionResult магазины/цены/маркет из статического
 // каталога. Вызывать ПОСЛЕ Vision-вызовов и до BackfillLegacy.
 //

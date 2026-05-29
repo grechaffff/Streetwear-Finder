@@ -81,6 +81,77 @@ export async function pollQueryResult(
   throw new Error('Превышено время ожидания (2 минуты)');
 }
 
+// StreamEvent — фазовое событие из SSE /image/{id}/stream.
+// first_brand — момент когда после первого Vision-прохода уже известен бренд
+// и можно показать его юзеру, пока на бэке идёт retry/style fallback.
+export interface StreamEvent {
+  phase: 'analyzing' | 'first_brand' | 'refining' | 'done' | 'failed';
+  brand?: string;
+  brand_hypothesis?: string;
+  confidence_score?: number;
+}
+
+// streamQueryResult открывает SSE и резолвится финальным ApiQuery (после
+// события phase=done или fallback на polling если SSE недоступен).
+// onEvent вызывается на каждое промежуточное событие — фронт может рендерить
+// частичный результат (например "Stussy detected" через 5-8с).
+export function streamQueryResult(
+  id: number,
+  onEvent?: (ev: StreamEvent) => void,
+): Promise<ApiQuery> {
+  return new Promise<ApiQuery>((resolve, reject) => {
+    if (!_token) {
+      reject(new Error('no auth token'));
+      return;
+    }
+    const url = `${BASE}/image/${id}/stream?token=${encodeURIComponent(_token)}`;
+    const es = new EventSource(url);
+    // Хард-таймаут: если бэк завис, не держим SSE бесконечно.
+    const timeout = setTimeout(() => {
+      es.close();
+      reject(new Error('Превышено время ожидания (60с)'));
+    }, 60_000);
+
+    es.onmessage = async (msg) => {
+      try {
+        const ev = JSON.parse(msg.data) as StreamEvent;
+        onEvent?.(ev);
+        if (ev.phase === 'done') {
+          es.close();
+          clearTimeout(timeout);
+          // Финальное состояние читаем из БД — там лежит полный VisionResult
+          // с магазинами, ценами, similar_items и т.д.
+          try {
+            resolve(await getQueryResult(id));
+          } catch (err) {
+            reject(err);
+          }
+        } else if (ev.phase === 'failed') {
+          es.close();
+          clearTimeout(timeout);
+          // Тоже читаем БД — фронт ожидает ApiQuery со status=failed
+          try {
+            resolve(await getQueryResult(id));
+          } catch (err) {
+            reject(err);
+          }
+        }
+      } catch (err) {
+        es.close();
+        clearTimeout(timeout);
+        reject(err);
+      }
+    };
+
+    es.onerror = () => {
+      es.close();
+      clearTimeout(timeout);
+      // Если SSE упал — fallback на старый polling, не ломаем юзеру flow.
+      pollQueryResult(id).then(resolve).catch(reject);
+    };
+  });
+}
+
 export async function getHistory(): Promise<ApiQuery[]> {
   const res = await fetch(`${BASE}/history`, { headers: authHeaders() });
   await throwIfNotOk(res);

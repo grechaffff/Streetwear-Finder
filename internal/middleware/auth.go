@@ -15,12 +15,18 @@ const UserIDKey contextKey = "user_id"
 func Auth(jwtSecret string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			header := r.Header.Get("Authorization")
-			if !strings.HasPrefix(header, "Bearer ") {
+			// EventSource не умеет посылать заголовки — для SSE endpoint'ов
+			// разрешаем ?token=JWT в URL. Для остальных запросов — обычный
+			// Authorization: Bearer ...
+			var tokenStr string
+			if header := r.Header.Get("Authorization"); strings.HasPrefix(header, "Bearer ") {
+				tokenStr = strings.TrimPrefix(header, "Bearer ")
+			} else if qt := r.URL.Query().Get("token"); qt != "" {
+				tokenStr = qt
+			} else {
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
-			tokenStr := strings.TrimPrefix(header, "Bearer ")
 
 			token, err := jwt.Parse(tokenStr, func(t *jwt.Token) (interface{}, error) {
 				if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {

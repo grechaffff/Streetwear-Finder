@@ -16,7 +16,13 @@ import (
 
 const (
 	openRouterURL = "https://openrouter.ai/api/v1/chat/completions"
-	claudeModel   = "anthropic/claude-sonnet-4-6"
+	// claudeModel — основной (дешёвый, быстрый) проход. Sonnet 4.6 закрывает
+	// ~70% запросов когда виден логотип/бирка/чёткая характерная деталь.
+	claudeModel = "anthropic/claude-sonnet-4-6"
+	// claudeOpusModel — escalation для borderline-кейсов. Opus 4.7 заметно
+	// сильнее на мелких маркерах (бирка крупным планом, шелкография в полутенях).
+	// Используется только в AnalyzeBrandFocus, чтобы не платить за каждый запрос.
+	claudeOpusModel = "anthropic/claude-opus-4.7"
 )
 
 // visionPrompt — основной промпт. Фокус ТОЛЬКО на распознавании и поисковых
@@ -184,8 +190,16 @@ func NewVisionService(apiKey string) *VisionService {
 
 // OpenRouter request types
 type orRequest struct {
-	Model    string      `json:"model"`
-	Messages []orMessage `json:"messages"`
+	Model          string         `json:"model"`
+	Messages       []orMessage    `json:"messages"`
+	ResponseFormat *orRespFormat  `json:"response_format,omitempty"`
+}
+
+// orRespFormat — OpenAI-style guarantee валидного JSON в ответе. На Claude
+// через OpenRouter это инструктирует модель префиксить ответ с "{" и не
+// оборачивать в markdown — убирает наш cleanJSON-костыль и parse errors.
+type orRespFormat struct {
+	Type string `json:"type"` // "json_object"
 }
 
 type orMessage struct {
@@ -220,9 +234,15 @@ type orResponse struct {
 	} `json:"error,omitempty"`
 }
 
-// callAPI sends messages to the model and returns the text content.
-func (s *VisionService) callAPI(ctx context.Context, messages []orMessage) (string, error) {
-	payload := orRequest{Model: claudeModel, Messages: messages}
+// callAPI отправляет запрос в OpenRouter. model можно переопределить per-call
+// (Sonnet для основного прохода, Opus для escalation). response_format: json_object
+// инструктирует модель вернуть валидный JSON без markdown-обёрток.
+func (s *VisionService) callAPI(ctx context.Context, model string, messages []orMessage) (string, error) {
+	payload := orRequest{
+		Model:          model,
+		Messages:       messages,
+		ResponseFormat: &orRespFormat{Type: "json_object"},
+	}
 
 	body, err := json.Marshal(payload)
 	if err != nil {
@@ -264,19 +284,20 @@ func (s *VisionService) callAPI(ctx context.Context, messages []orMessage) (stri
 	return orResp.Choices[0].Message.Content, nil
 }
 
-// Analyze sends a single request with prompt caching on the text part.
+// Analyze — основной проход на Sonnet (дёшево, ~10-15с).
 func (s *VisionService) Analyze(ctx context.Context, imageData []byte, mimeType string) (*model.VisionResult, error) {
-	return s.analyzeWithPrompt(ctx, imageData, mimeType, visionPrompt)
+	return s.analyzeWithPrompt(ctx, claudeModel, imageData, mimeType, visionPrompt)
 }
 
-// AnalyzeBrandFocus — второй проход для пограничной уверенности. Использует
-// промпт, явно фокусирующий модель на бренд-маркерах (бирка, нашивка,
-// фурнитура). Возвращает тот же VisionResult, что и Analyze.
+// AnalyzeBrandFocus — escalation на Opus 4.7 для borderline-кейсов. Дороже
+// Sonnet в ~1.7×, но точнее на мелких маркерах (бирка, шелкография).
+// Запускается из runVision только когда Sonnet вернул confidence 30-59 И
+// бренда нет в catalog — то есть когда есть реальный шанс что-то спасти.
 func (s *VisionService) AnalyzeBrandFocus(ctx context.Context, imageData []byte, mimeType string) (*model.VisionResult, error) {
-	return s.analyzeWithPrompt(ctx, imageData, mimeType, brandFocusPrompt)
+	return s.analyzeWithPrompt(ctx, claudeOpusModel, imageData, mimeType, brandFocusPrompt)
 }
 
-func (s *VisionService) analyzeWithPrompt(ctx context.Context, imageData []byte, mimeType, prompt string) (*model.VisionResult, error) {
+func (s *VisionService) analyzeWithPrompt(ctx context.Context, model_ string, imageData []byte, mimeType, prompt string) (*model.VisionResult, error) {
 	if mimeType == "" {
 		mimeType = "image/jpeg"
 	}
@@ -289,7 +310,7 @@ func (s *VisionService) analyzeWithPrompt(ctx context.Context, imageData []byte,
 	// идёт после — она уникальна на каждый запрос, кеш не инвалидируется.
 	// При обратном порядке (image → text) префикс содержал бы изменчивую
 	// картинку → кеш бы не работал.
-	rawJSON, err := s.callAPI(ctx, []orMessage{
+	rawJSON, err := s.callAPI(ctx, model_, []orMessage{
 		{
 			Role: "user",
 			Content: []orContent{
@@ -327,9 +348,10 @@ type StyleResult struct {
 	StyleDescription string   `json:"style_description"`
 }
 
-// AnalyzeStyle is called when confidence_score < 50.
+// AnalyzeStyle is called when confidence_score < 50. Sonnet справляется, Opus
+// сюда не имеет смысла слать — бренда нет, точное узнавание уже не задача.
 func (s *VisionService) AnalyzeStyle(ctx context.Context, description string) (*StyleResult, error) {
-	rawJSON, err := s.callAPI(ctx, []orMessage{
+	rawJSON, err := s.callAPI(ctx, claudeModel, []orMessage{
 		{
 			Role: "user",
 			Content: []orContent{

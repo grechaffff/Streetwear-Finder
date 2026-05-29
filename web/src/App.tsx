@@ -13,7 +13,7 @@ import {
   authTelegram,
   authDev,
   analyzeImage,
-  pollQueryResult,
+  streamQueryResult,
   mapApiQueryToResult,
   getHistory,
   deleteHistoryItem,
@@ -65,6 +65,9 @@ export default function App() {
   const [queriesUsed, setQueriesUsed] = useState(0);
   const [dailyLimit, setDailyLimit] = useState(0); // приходит с /auth ответа
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  // previewBrand — бренд из первого Vision-прохода, приходит через SSE на
+  // 5-8 секунде. Юзер видит "Stussy найдено ✓" пока бэк дорабатывает retry/style.
+  const [previewBrand, setPreviewBrand] = useState<string>('');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [selectedQuery, setSelectedQuery] = useState<string>('');
   // lastQuery нужен чтобы при «✗ не то» с указанным брендом локально
@@ -213,6 +216,7 @@ export default function App() {
   const startAnalysis = async () => {
     setIsAnalyzing(true);
     setElapsedSec(0);
+    setPreviewBrand('');
     setScreen('analyze');
 
     // Fallback мок — только если бэкенд недоступен
@@ -233,7 +237,13 @@ export default function App() {
 
     try {
       const { query_id } = await analyzeImage(selectedFile);
-      const query = await pollQueryResult(query_id);
+      const query = await streamQueryResult(query_id, (ev) => {
+        // first_brand приходит через 5-8с после старта — это бренд из первого
+        // Sonnet-прохода. Показываем юзеру сразу, пока на бэке retry/style.
+        if (ev.phase === 'first_brand' && ev.brand && ev.brand !== 'unknown') {
+          setPreviewBrand(ev.brand);
+        }
+      });
 
       if (query.status === 'failed') {
         setErrorMsg('Сервер не смог обработать изображение');
@@ -430,14 +440,22 @@ export default function App() {
         <div className="progress-shell">
           <div className="progress-bar" style={{ width: `${stepProgress}%` }} />
         </div>
-        <p className="analyze-timer">Анализируем... {elapsedSec}с</p>
+        <p className="analyze-timer">
+          {previewBrand
+            ? `Найдено: ${previewBrand} · подбираем магазины...`
+            : `Анализируем... ${elapsedSec}с`}
+        </p>
         <div className="analysis-list">
-          {analysisSteps.map((step, index) => (
-            <div key={step} className={index < 2 ? 'analysis-item active' : 'analysis-item'}>
-              <span>{index + 1}</span>
-              <p>{step}</p>
-            </div>
-          ))}
+          {analysisSteps.map((step, index) => {
+            // После first_brand первые 2 шага точно сделаны, подсвечиваем 3-й.
+            const activeUpTo = previewBrand ? 3 : 2;
+            return (
+              <div key={step} className={index < activeUpTo ? 'analysis-item active' : 'analysis-item'}>
+                <span>{index + 1}</span>
+                <p>{step}</p>
+              </div>
+            );
+          })}
         </div>
       </section>
     </AppShell>

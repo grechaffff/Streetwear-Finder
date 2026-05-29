@@ -83,10 +83,11 @@ func main() {
 
 	// Services
 	visionSvc := service.NewVisionService(cfg.Claude.APIKey)
+	eventHub := service.NewEventHub()
 
 	// Handlers
 	authHandler := handler.NewAuthHandler(userRepo, rdb, cfg.Telegram.BotToken, jwtSecret, cfg.Server.DailyQueryLimit)
-	imageHandler := handler.NewImageHandler(queryRepo, userRepo, visionSvc, s3Client)
+	imageHandler := handler.NewImageHandler(queryRepo, userRepo, visionSvc, s3Client, eventHub)
 	historyHandler := handler.NewHistoryHandler(queryRepo)
 	feedbackHandler := handler.NewFeedbackHandler(feedbackRepo, metricsRepo)
 	metricsHandler := handler.NewMetricsHandler(metricsRepo)
@@ -132,6 +133,7 @@ func main() {
 			r.Use(middleware.Auth(jwtSecret))
 
 			r.Get("/image/{id}/result", imageHandler.GetResult)
+			r.Get("/image/{id}/stream", imageHandler.Stream)
 			r.Get("/history", historyHandler.List)
 			r.Delete("/history/{id}", historyHandler.Delete)
 

@@ -22,10 +22,11 @@ type ImageHandler struct {
 	users   *repository.UserRepository
 	vision  *service.VisionService
 	s3      *storage.S3Client
+	hub     *service.EventHub
 }
 
-func NewImageHandler(queries *repository.QueryRepository, users *repository.UserRepository, vision *service.VisionService, s3 *storage.S3Client) *ImageHandler {
-	return &ImageHandler{queries: queries, users: users, vision: vision, s3: s3}
+func NewImageHandler(queries *repository.QueryRepository, users *repository.UserRepository, vision *service.VisionService, s3 *storage.S3Client, hub *service.EventHub) *ImageHandler {
+	return &ImageHandler{queries: queries, users: users, vision: vision, s3: s3, hub: hub}
 }
 
 func (h *ImageHandler) Analyze(w http.ResponseWriter, r *http.Request) {
@@ -108,34 +109,56 @@ func (h *ImageHandler) runVision(queryID, userID int64, img *service.ProcessedIm
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
+	h.publish(queryID, service.StreamEvent{Phase: "analyzing"})
+
 	start := time.Now()
 	result, err := h.vision.Analyze(ctx, img.Data, img.MIMEType)
 	if err != nil {
 		log.Printf("vision error query %d: %v", queryID, err)
+		h.publish(queryID, service.StreamEvent{Phase: "failed"})
 		h.queries.SetFailed(ctx, queryID)
 		return
 	}
 
-	// Two-shot retry: пограничная уверенность (30 ≤ score < 60) — есть шанс,
-	// что первый проход упустил бирку/нашивку. Шлём второй запрос с промптом,
-	// сфокусированным на бренд-маркерах. Принимаем только если retry улучшил
-	// уверенность — иначе оставляем оригинал.
+	// Первый проход прошёл — даём фронту знать что бренд (или его отсутствие)
+	// уже известен. Юзер видит "Stussy detected" пока идут retry/style fallback.
+	h.publish(queryID, service.StreamEvent{
+		Phase:           "first_brand",
+		Brand:           result.Brand,
+		BrandHypothesis: result.BrandHypothesis,
+		ConfidenceScore: result.ConfidenceScore,
+	})
+
+	// Two-shot retry на Opus 4.7: пограничная уверенность (30 ≤ score < 60) —
+	// есть шанс что Sonnet упустил бирку/нашивку. Шлём Opus с brand-focus
+	// промптом, он сильнее на мелких маркерах.
+	//
+	// SKIP, если бренд уже в нашем каталоге и conf ≥ 50 — Sonnet нашёл
+	// знакомый бренд достаточно уверенно, второй проход статистически не
+	// улучшит и только потратит 10-15с + Opus-токены.
 	if result.ConfidenceScore >= 30 && result.ConfidenceScore < 60 {
-		log.Printf("query %d: borderline confidence (%d), running brand-focus retry", queryID, result.ConfidenceScore)
-		retry, err := h.vision.AnalyzeBrandFocus(ctx, img.Data, img.MIMEType)
-		if err != nil {
-			log.Printf("brand-focus retry query %d failed (non-fatal): %v", queryID, err)
-		} else if retry.ConfidenceScore > result.ConfidenceScore {
-			log.Printf("query %d: retry improved confidence %d -> %d, using retry result",
-				queryID, result.ConfidenceScore, retry.ConfidenceScore)
-			result = retry
+		if service.IsInCatalog(result.Brand) && result.ConfidenceScore >= 50 {
+			log.Printf("query %d: borderline (%d) but %q is in catalog, skipping Opus retry",
+				queryID, result.ConfidenceScore, result.Brand)
 		} else {
-			log.Printf("query %d: retry confidence %d not better than %d, keeping original",
-				queryID, retry.ConfidenceScore, result.ConfidenceScore)
+			log.Printf("query %d: borderline confidence (%d), running Opus brand-focus retry", queryID, result.ConfidenceScore)
+			h.publish(queryID, service.StreamEvent{Phase: "refining"})
+			retry, err := h.vision.AnalyzeBrandFocus(ctx, img.Data, img.MIMEType)
+			if err != nil {
+				log.Printf("brand-focus retry query %d failed (non-fatal): %v", queryID, err)
+			} else if retry.ConfidenceScore > result.ConfidenceScore {
+				log.Printf("query %d: Opus improved confidence %d -> %d, using retry result",
+					queryID, result.ConfidenceScore, retry.ConfidenceScore)
+				result = retry
+			} else {
+				log.Printf("query %d: Opus confidence %d not better than %d, keeping original",
+					queryID, retry.ConfidenceScore, result.ConfidenceScore)
+			}
 		}
 	}
 
 	if result.ConfidenceScore < 50 {
+		h.publish(queryID, service.StreamEvent{Phase: "refining"})
 		log.Printf("query %d: low confidence (%d), running style fallback", queryID, result.ConfidenceScore)
 		sr, err := h.vision.AnalyzeStyle(ctx, result.Details)
 		if err != nil {
@@ -168,6 +191,7 @@ func (h *ImageHandler) runVision(queryID, userID int64, img *service.ProcessedIm
 	ms := int(time.Since(start).Milliseconds())
 	if err := h.queries.UpdateResult(ctx, queryID, result, ms); err != nil {
 		log.Printf("save result query %d: %v", queryID, err)
+		h.publish(queryID, service.StreamEvent{Phase: "failed"})
 		h.queries.SetFailed(ctx, queryID)
 		return
 	}
@@ -175,6 +199,22 @@ func (h *ImageHandler) runVision(queryID, userID int64, img *service.ProcessedIm
 	if err := h.users.IncrementQueryCount(ctx, userID); err != nil {
 		log.Printf("increment query count user %d: %v", userID, err)
 	}
+
+	h.publish(queryID, service.StreamEvent{
+		Phase:           "done",
+		Brand:           result.Brand,
+		BrandHypothesis: result.BrandHypothesis,
+		ConfidenceScore: result.ConfidenceScore,
+	})
+}
+
+// publish — обёртка вокруг hub.Publish, безопасная если hub == nil
+// (бот-flow или тесты без HTTP-сервера).
+func (h *ImageHandler) publish(queryID int64, ev service.StreamEvent) {
+	if h.hub == nil {
+		return
+	}
+	h.hub.Publish(queryID, ev)
 }
 
 func (h *ImageHandler) GetResult(w http.ResponseWriter, r *http.Request) {
@@ -193,4 +233,91 @@ func (h *ImageHandler) GetResult(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(q)
+}
+
+// Stream отдаёт фазовые события обработки фото через Server-Sent Events.
+// Фронт открывает EventSource сразу после POST /image/analyze и видит:
+//   - "analyzing" (старт)
+//   - "first_brand" + brand/conf (через 5-8с — основной win UX)
+//   - "refining"  (опционально, если был Opus retry или style fallback)
+//   - "done" (фронт делает финальный GET /image/{id}/result)
+//   - "failed" (обработка упала)
+//
+// Авторизация через ?token=JWT в URL — EventSource не умеет посылать
+// кастомные заголовки. Auth-middleware разбирает оба варианта.
+//
+// Race-safety: сначала подписываемся на hub (чтобы поймать любые будущие
+// события), потом читаем DB. Если query уже done — синтетический done в
+// fall-through, иначе ждём live-события.
+func (h *ImageHandler) Stream(w http.ResponseWriter, r *http.Request) {
+	userID, _ := middleware.GetUserID(r)
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+
+	q, err := h.queries.GetByID(r.Context(), id, userID)
+	if err != nil {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "streaming unsupported", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Accel-Buffering", "no") // nginx: не буферизовать
+	w.WriteHeader(http.StatusOK)
+
+	sendEvent := func(ev service.StreamEvent) {
+		data, err := json.Marshal(ev)
+		if err != nil {
+			return
+		}
+		fmt.Fprintf(w, "data: %s\n\n", data)
+		flusher.Flush()
+	}
+
+	// 1. Подписываемся до проверки статуса, чтобы не пропустить событие.
+	var ch chan service.StreamEvent
+	if h.hub != nil {
+		ch = h.hub.Subscribe(id)
+		defer h.hub.Unsubscribe(id, ch)
+	}
+
+	// 2. Если запрос уже завершён к моменту подключения — сразу шлём done/failed.
+	if q.Status == "done" {
+		sendEvent(service.StreamEvent{Phase: "done"})
+		return
+	}
+	if q.Status == "failed" {
+		sendEvent(service.StreamEvent{Phase: "failed"})
+		return
+	}
+
+	// 3. Начальный keepalive чтобы фронт убедился что соединение живо.
+	sendEvent(service.StreamEvent{Phase: "analyzing"})
+
+	if ch == nil {
+		// Hub не инициализирован (не должно случиться в проде) — выходим.
+		return
+	}
+
+	for {
+		select {
+		case ev := <-ch:
+			sendEvent(ev)
+			if ev.Phase == "done" || ev.Phase == "failed" {
+				return
+			}
+		case <-r.Context().Done():
+			return
+		}
+	}
 }
