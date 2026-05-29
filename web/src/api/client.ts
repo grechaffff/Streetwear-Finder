@@ -210,21 +210,22 @@ export function logEvent(
 
 export const MARKETPLACE_URLS: Record<string, (q: string) => string> = {
   // ─── RU dupe-сегмент (~70% юзеров) — искать ПОХОЖЕЕ ДЕШЕВЛЕ ───
-  // Через Яндекс с site: фильтром. Внутренний поиск WB/Ozon плохо ранжирует
+  // Через Google с site: фильтром. Внутренний поиск WB/Ozon плохо ранжирует
   // бренд-конкретные запросы (Stussy на WB не продаётся — выдача мусор).
-  // Яндекс находит лучше как редкие бренды, так и точные style-описания.
-  'Wildberries': q => `https://yandex.ru/search/?text=${encodeURIComponent(`site:wildberries.ru ${q}`)}`,
-  'Ozon':        q => `https://yandex.ru/search/?text=${encodeURIComponent(`site:ozon.ru ${q}`)}`,
-  'Avito':       q => `https://yandex.ru/search/?text=${encodeURIComponent(`site:avito.ru ${q}`)}`,
+  // Google находит конкретные карточки на нужном маркетплейсе, без рекламы
+  // поверх выдачи и быстрее открывается на iOS.
+  'Wildberries': q => `https://www.google.com/search?q=${encodeURIComponent(`site:wildberries.ru ${q}`)}`,
+  'Ozon':        q => `https://www.google.com/search?q=${encodeURIComponent(`site:ozon.ru ${q}`)}`,
+  'Avito':       q => `https://www.google.com/search?q=${encodeURIComponent(`site:avito.ru ${q}`)}`,
 
   // ─── RU оригинал-сегмент (~30% юзеров) — искать ОРИГИНАЛ ───
   'Brandshop':   q => `https://brandshop.ru/search/?q=${encodeURIComponent(q)}`,
   'Sneakerhead': q => `https://sneakerhead.ru/search/?q=${encodeURIComponent(q)}`,
   'Lamoda':      q => `https://www.lamoda.ru/catalogsearch/result/?q=${encodeURIComponent(q)}`,
-  // У poizon.com нет публичного поиска для РФ — направляем юзера в Яндекс,
+  // У poizon.com нет публичного поиска для РФ — направляем юзера в Google,
   // он подберёт релевантных русских посредников (OnePoint, SocialLook, Kookie и др.)
   // с искомым товаром. Лучше, чем главная страница без контекста.
-  'Poizon':      q => `https://yandex.ru/search/?text=${encodeURIComponent('poizon ' + q)}`,
+  'Poizon':      q => `https://www.google.com/search?q=${encodeURIComponent('poizon ' + q)}`,
 
   // ─── Глобальные (оставлены для редких случаев / истории) ───
   'Grailed':  q => `https://www.grailed.com/search?query=${encodeURIComponent(q)}`,
@@ -294,7 +295,7 @@ interface StoreContext {
 // пытаться его прокинуть в site: запрос только засоряет выдачу.
 function buildSmartURL(name: string, query: string, _ctx: StoreContext): string {
   const urlFn = MARKETPLACE_URLS[name] ?? ((q: string) =>
-    `https://yandex.ru/search/?text=${encodeURIComponent(q + ' ' + name)}`);
+    `https://www.google.com/search?q=${encodeURIComponent(q + ' ' + name)}`);
   return urlFn(query);
 }
 
