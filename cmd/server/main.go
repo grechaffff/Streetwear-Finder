@@ -95,7 +95,7 @@ func main() {
 
 	// Router
 	r := chi.NewRouter()
-	r.Use(chimiddleware.Logger)
+	r.Use(middleware.Logger) // наш кастомный logger маскирует ?token=JWT в URL
 	r.Use(chimiddleware.Recoverer)
 	r.Use(chimiddleware.RequestID)
 	r.Use(middleware.CORS())

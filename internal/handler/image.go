@@ -109,14 +109,25 @@ func (h *ImageHandler) runVision(queryID, userID int64, img *service.ProcessedIm
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
+	// markFailed — отдельный короткий ctx для записи статуса в БД на случай
+	// когда основной ctx уже expired (Vision таймаутнул). Иначе SetFailed
+	// тоже отвалится и query останется в processing навсегда.
+	markFailed := func() {
+		h.publish(queryID, service.StreamEvent{Phase: "failed"})
+		dbCtx, dbCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer dbCancel()
+		if err := h.queries.SetFailed(dbCtx, queryID); err != nil {
+			log.Printf("mark failed query %d: %v", queryID, err)
+		}
+	}
+
 	h.publish(queryID, service.StreamEvent{Phase: "analyzing"})
 
 	start := time.Now()
 	result, err := h.vision.Analyze(ctx, img.Data, img.MIMEType)
 	if err != nil {
 		log.Printf("vision error query %d: %v", queryID, err)
-		h.publish(queryID, service.StreamEvent{Phase: "failed"})
-		h.queries.SetFailed(ctx, queryID)
+		markFailed()
 		return
 	}
 
@@ -189,14 +200,17 @@ func (h *ImageHandler) runVision(queryID, userID int64, img *service.ProcessedIm
 	result.BackfillLegacy()
 
 	ms := int(time.Since(start).Milliseconds())
-	if err := h.queries.UpdateResult(ctx, queryID, result, ms); err != nil {
+	// Финальные записи в БД — независимый ctx, чтобы даже если основной
+	// ctx у самого края таймаута (60с), результат не потерялся.
+	dbCtx, dbCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer dbCancel()
+	if err := h.queries.UpdateResult(dbCtx, queryID, result, ms); err != nil {
 		log.Printf("save result query %d: %v", queryID, err)
-		h.publish(queryID, service.StreamEvent{Phase: "failed"})
-		h.queries.SetFailed(ctx, queryID)
+		markFailed()
 		return
 	}
 
-	if err := h.users.IncrementQueryCount(ctx, userID); err != nil {
+	if err := h.users.IncrementQueryCount(dbCtx, userID); err != nil {
 		log.Printf("increment query count user %d: %v", userID, err)
 	}
 
@@ -285,9 +299,12 @@ func (h *ImageHandler) Stream(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 1. Подписываемся до проверки статуса, чтобы не пропустить событие.
+	// Hub отдаёт ещё и lastEv — последнее опубликованное событие для этого
+	// queryID (если runVision уже успел что-то опубликовать до подключения).
 	var ch chan service.StreamEvent
+	var lastEv *service.StreamEvent
 	if h.hub != nil {
-		ch = h.hub.Subscribe(id)
+		ch, lastEv = h.hub.Subscribe(id)
 		defer h.hub.Unsubscribe(id, ch)
 	}
 
@@ -301,13 +318,24 @@ func (h *ImageHandler) Stream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 3. Начальный keepalive чтобы фронт убедился что соединение живо.
-	sendEvent(service.StreamEvent{Phase: "analyzing"})
+	// 3. Начальный ивент. Если runVision уже публиковал что-то (например
+	// first_brand за 50мс до подключения) — отдаём это сразу, чтобы клиент
+	// не видел пустой analyzing вместо актуального бренда. Иначе analyzing.
+	if lastEv != nil {
+		sendEvent(*lastEv)
+	} else {
+		sendEvent(service.StreamEvent{Phase: "analyzing"})
+	}
 
 	if ch == nil {
 		// Hub не инициализирован (не должно случиться в проде) — выходим.
 		return
 	}
+
+	// SSE heartbeat: каждые 15с шлём comment-line, чтобы прокси (nginx с
+	// proxy_read_timeout 60s) не убил idle-коннект во время долгого Vision.
+	heartbeat := time.NewTicker(15 * time.Second)
+	defer heartbeat.Stop()
 
 	for {
 		select {
@@ -316,8 +344,13 @@ func (h *ImageHandler) Stream(w http.ResponseWriter, r *http.Request) {
 			if ev.Phase == "done" || ev.Phase == "failed" {
 				return
 			}
+		case <-heartbeat.C:
+			// ":" в начале строки — SSE comment, фронт его игнорирует.
+			fmt.Fprint(w, ": keepalive\n\n")
+			flusher.Flush()
 		case <-r.Context().Done():
 			return
 		}
 	}
 }
+
