@@ -210,9 +210,12 @@ export function logEvent(
 
 export const MARKETPLACE_URLS: Record<string, (q: string) => string> = {
   // ─── RU dupe-сегмент (~70% юзеров) — искать ПОХОЖЕЕ ДЕШЕВЛЕ ───
-  'Wildberries': q => `https://www.wildberries.ru/catalog/0/search.aspx?search=${encodeURIComponent(q)}`,
-  'Ozon':        q => `https://www.ozon.ru/search/?text=${encodeURIComponent(q)}&from_global=true`,
-  'Avito':       q => `https://www.avito.ru/rossiya/odezhda_obuv_aksessuary?q=${encodeURIComponent(q)}`,
+  // Через Яндекс с site: фильтром. Внутренний поиск WB/Ozon плохо ранжирует
+  // бренд-конкретные запросы (Stussy на WB не продаётся — выдача мусор).
+  // Яндекс находит лучше как редкие бренды, так и точные style-описания.
+  'Wildberries': q => `https://yandex.ru/search/?text=${encodeURIComponent(`site:wildberries.ru ${q}`)}`,
+  'Ozon':        q => `https://yandex.ru/search/?text=${encodeURIComponent(`site:ozon.ru ${q}`)}`,
+  'Avito':       q => `https://yandex.ru/search/?text=${encodeURIComponent(`site:avito.ru ${q}`)}`,
 
   // ─── RU оригинал-сегмент (~30% юзеров) — искать ОРИГИНАЛ ───
   'Brandshop':   q => `https://brandshop.ru/search/?q=${encodeURIComponent(q)}`,
@@ -274,72 +277,24 @@ function parseRubRange(raw?: string): [number, number] {
   return [nums[0], nums[1]];
 }
 
-// AVITO_GENDER_SLUG — категорийные сегменты Avito по полу. Без них Avito
-// возвращает кучу мусора (авто, мебель), с ними — только одежду.
-const AVITO_GENDER_SLUG: Record<string, string> = {
-  'мужское':  'muzhskaya_odezhda',
-  'женское':  'zhenskaya_odezhda',
-  // унисекс → общая категория одежды без разделения по полу
-};
-
-// AVITO_SHOES_SLUG — на Avito обувь живёт в отдельной ветке. Если категория
-// от Vision — кроссовки/обувь, лучше идти сюда, иначе в выдаче только одежда.
-const AVITO_SHOES_SLUG: Record<string, string> = {
-  'мужское':  'muzhskaya_obuv',
-  'женское':  'zhenskaya_obuv',
-};
-
+// StoreContext оставлен в сигнатуре buildSmartURL на случай если в будущем
+// захотим вернуть site-specific фильтры для оригинал-магазинов (Brandshop
+// поддерживает category/price в URL, например). Сейчас не используется.
 interface StoreContext {
-  category?: string;   // "худи", "кроссовки", ... от Vision
-  gender?: string;     // "мужское" / "женское" / "унисекс"
-  priceMin?: number;   // в рублях
-  priceMax?: number;   // в рублях
+  category?: string;
+  gender?: string;
+  priceMin?: number;
+  priceMax?: number;
 }
 
-function isShoeCategory(category?: string): boolean {
-  if (!category) return false;
-  return /кросс|обувь|кеды|ботин|сапог|туфл|сникер/i.test(category);
-}
-
-// buildSmartURL строит URL с учётом категории, пола и ценового фильтра.
-// Для WB / Ozon / Avito возвращает оптимизированный URL, для остальных —
-// падает в простой MARKETPLACE_URLS[name](query).
-function buildSmartURL(name: string, query: string, ctx: StoreContext): string {
-  const encQ = encodeURIComponent(query);
-
-  if (name === 'Wildberries') {
-    // WB: общий поиск + сортировка по популярности + ценовой фильтр (priceU=MIN;MAX).
-    // Slug категорий WB нестабильны, поэтому полагаемся на качество запроса.
-    const params = [`search=${encQ}`, 'sort=popular'];
-    if (ctx.priceMin && ctx.priceMax && ctx.priceMin < ctx.priceMax) {
-      params.push(`priceU=${ctx.priceMin};${ctx.priceMax}`);
-    }
-    return `https://www.wildberries.ru/catalog/0/search.aspx?${params.join('&')}`;
-  }
-
-  if (name === 'Ozon') {
-    const params = [`text=${encQ}`, 'from_global=true'];
-    if (ctx.priceMin && ctx.priceMin > 0) params.push(`price_min=${ctx.priceMin}`);
-    if (ctx.priceMax && ctx.priceMax > 0) params.push(`price_max=${ctx.priceMax}`);
-    return `https://www.ozon.ru/search/?${params.join('&')}`;
-  }
-
-  if (name === 'Avito') {
-    // Категорийный сегмент по полу + (для кроссовок/обуви) ветка обуви.
-    const isShoe = isShoeCategory(ctx.category);
-    const slug =
-      isShoe
-        ? AVITO_SHOES_SLUG[ctx.gender ?? ''] || 'odezhda_obuv_aksessuary'
-        : AVITO_GENDER_SLUG[ctx.gender ?? ''] || 'odezhda_obuv_aksessuary';
-    const params = [`q=${encQ}`];
-    if (ctx.priceMin && ctx.priceMin > 0) params.push(`priceMin=${ctx.priceMin}`);
-    if (ctx.priceMax && ctx.priceMax > 0) params.push(`priceMax=${ctx.priceMax}`);
-    return `https://www.avito.ru/rossiya/${slug}?${params.join('&')}`;
-  }
-
-  // Fallback: старая URL-схема для оригинал-площадок и глобальных.
+// buildSmartURL: для WB/Ozon/Avito поиск идёт через Яндекс с site: фильтром
+// (внутренний поиск этих маркетплейсов плохо ранжирует бренд-запросы).
+// Для остальных — прямая ссылка из MARKETPLACE_URLS. Контекстный фильтр
+// по цене больше не применяется — у Яндекса нет такого параметра, а
+// пытаться его прокинуть в site: запрос только засоряет выдачу.
+function buildSmartURL(name: string, query: string, _ctx: StoreContext): string {
   const urlFn = MARKETPLACE_URLS[name] ?? ((q: string) =>
-    `https://www.google.com/search?q=${encodeURIComponent(q + ' ' + name)}`);
+    `https://yandex.ru/search/?text=${encodeURIComponent(q + ' ' + name)}`);
   return urlFn(query);
 }
 
@@ -359,14 +314,14 @@ function buildStores(
   }));
 }
 
-// Для WB/Ozon/Avito: если бренд распознан, склеиваем "<бренд> <стилевой запрос>".
-// Так на маркетплейсе сразу выпадают и реплики «в стиле Adidas», и официальные
-// товары. Без бренда выдача будет слишком общей, с одним брендом — слишком узкой.
-function buildDupeQuery(brand: string, styleQ: string, brandQ: string): string {
-  const hasBrand = brand && brand !== 'unknown' && brand !== 'Неизвестный бренд';
-  if (!hasBrand) return styleQ || brandQ || '';
-  if (!styleQ) return brand;
-  return `${brand} ${styleQ}`.trim();
+// Dupe-запрос — БЕЗ бренда. Это и есть суть аналогов: найти "такое же по
+// силуэту/цвету/материалу", а не точную копию бренда. Раньше склеивали
+// "<brand> <styleQ>" — Яндекс/WB фильтровали выдачу до пары мусорных
+// результатов "Stussy реплика", вместо ассортимента похожих худи.
+// Если style-запроса нет (модель не дала) — fallback на brandQ, чтобы хоть
+// что-то показать.
+function buildDupeQuery(_brand: string, styleQ: string, brandQ: string): string {
+  return styleQ || brandQ || '';
 }
 
 // mapApiQueryToResult конвертит ответ бэка в DetectionResult для UI.
