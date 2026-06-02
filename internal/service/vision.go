@@ -7,23 +7,36 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
 	"github.com/streetfinder/app/internal/model"
 )
 
-const (
-	openRouterURL = "https://openrouter.ai/api/v1/chat/completions"
-	// claudeModel — основной (дешёвый, быстрый) проход. Sonnet 4.6 закрывает
-	// ~70% запросов когда виден логотип/бирка/чёткая характерная деталь.
-	claudeModel = "anthropic/claude-sonnet-4-6"
-	// claudeOpusModel — escalation для borderline-кейсов. Opus 4.7 заметно
-	// сильнее на мелких маркерах (бирка крупным планом, шелкография в полутенях).
-	// Используется только в AnalyzeBrandFocus, чтобы не платить за каждый запрос.
-	claudeOpusModel = "anthropic/claude-opus-4.7"
+const openRouterURL = "https://openrouter.ai/api/v1/chat/completions"
+
+// modelFast / modelDeep — модели за OpenRouter, конфигурируются через env чтобы
+// A/B-тестить провайдеров без редеплоя. Дефолты — текущая прод-конфигурация на
+// Claude (Sonnet для основного прохода, Opus для borderline-escalation).
+// Для проверки Gemini:
+//   VISION_MODEL_FAST=google/gemini-2.5-flash
+//   VISION_MODEL_DEEP=google/gemini-2.5-pro
+// Откат — снять переменные и рестарт. cache_control в payload остаётся, но для
+// не-Anthropic провайдеров OpenRouter его молча игнорирует.
+var (
+	modelFast = envOr("VISION_MODEL_FAST", "anthropic/claude-sonnet-4-6")
+	modelDeep = envOr("VISION_MODEL_DEEP", "anthropic/claude-opus-4.7")
 )
+
+func envOr(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
 
 // visionPrompt — основной промпт. Фокус ТОЛЬКО на распознавании и поисковых
 // запросах. Магазины, цены, маркет — НЕ просим у модели: они подставляются на
@@ -182,6 +195,7 @@ type VisionService struct {
 }
 
 func NewVisionService(apiKey string) *VisionService {
+	log.Printf("vision: fast=%s deep=%s", modelFast, modelDeep)
 	return &VisionService{
 		apiKey: apiKey,
 		client: &http.Client{Timeout: 60 * time.Second},
@@ -284,17 +298,17 @@ func (s *VisionService) callAPI(ctx context.Context, model string, messages []or
 	return orResp.Choices[0].Message.Content, nil
 }
 
-// Analyze — основной проход на Sonnet (дёшево, ~10-15с).
+// Analyze — основной проход на модели modelFast (дёшево, быстро).
 func (s *VisionService) Analyze(ctx context.Context, imageData []byte, mimeType string) (*model.VisionResult, error) {
-	return s.analyzeWithPrompt(ctx, claudeModel, imageData, mimeType, visionPrompt)
+	return s.analyzeWithPrompt(ctx, modelFast, imageData, mimeType, visionPrompt)
 }
 
-// AnalyzeBrandFocus — escalation на Opus 4.7 для borderline-кейсов. Дороже
-// Sonnet в ~1.7×, но точнее на мелких маркерах (бирка, шелкография).
-// Запускается из runVision только когда Sonnet вернул confidence 30-59 И
+// AnalyzeBrandFocus — escalation на modelDeep для borderline-кейсов. Тяжелее и
+// дороже основной модели, но точнее на мелких маркерах (бирка, шелкография).
+// Запускается из runVision только когда первый проход вернул confidence 30-59 И
 // бренда нет в catalog — то есть когда есть реальный шанс что-то спасти.
 func (s *VisionService) AnalyzeBrandFocus(ctx context.Context, imageData []byte, mimeType string) (*model.VisionResult, error) {
-	return s.analyzeWithPrompt(ctx, claudeOpusModel, imageData, mimeType, brandFocusPrompt)
+	return s.analyzeWithPrompt(ctx, modelDeep, imageData, mimeType, brandFocusPrompt)
 }
 
 func (s *VisionService) analyzeWithPrompt(ctx context.Context, model_ string, imageData []byte, mimeType, prompt string) (*model.VisionResult, error) {
@@ -348,10 +362,10 @@ type StyleResult struct {
 	StyleDescription string   `json:"style_description"`
 }
 
-// AnalyzeStyle is called when confidence_score < 50. Sonnet справляется, Opus
-// сюда не имеет смысла слать — бренда нет, точное узнавание уже не задача.
+// AnalyzeStyle is called when confidence_score < 50. Используем modelFast — бренда
+// нет, точное узнавание уже не задача, и слать сюда deep-модель смысла нет.
 func (s *VisionService) AnalyzeStyle(ctx context.Context, description string) (*StyleResult, error) {
-	rawJSON, err := s.callAPI(ctx, claudeModel, []orMessage{
+	rawJSON, err := s.callAPI(ctx, modelFast, []orMessage{
 		{
 			Role: "user",
 			Content: []orContent{
