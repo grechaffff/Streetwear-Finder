@@ -315,13 +315,17 @@ function buildStores(
   }));
 }
 
-// Dupe-запрос — БЕЗ бренда. Это и есть суть аналогов: найти "такое же по
-// силуэту/цвету/материалу", а не точную копию бренда. Раньше склеивали
-// "<brand> <styleQ>" — Яндекс/WB фильтровали выдачу до пары мусорных
-// результатов "Stussy реплика", вместо ассортимента похожих худи.
-// Если style-запроса нет (модель не дала) — fallback на brandQ, чтобы хоть
-// что-то показать.
-function buildDupeQuery(_brand: string, styleQ: string, brandQ: string): string {
+// Dupe-запрос — С брендом если он известен. Раньше отбрасывали бренд (чтобы
+// получить ассортимент похожих, а не "Stussy реплика"), но на практике без
+// бренда выдача на WB/Ozon/Avito скатывалась в дефолтную ленту: "красные
+// джинсы мужские" → штаны общей категории, не та модель. С брендом Google
+// site:wildberries.ru ранжирует ближе к искомой линейке: для mass/RU-брендов
+// найдутся карточки, для luxury — хотя бы ассоциативно похожие копии.
+// Если style-запроса нет — fallback на brandQ, чтобы хоть что-то показать.
+function buildDupeQuery(brand: string, styleQ: string, brandQ: string): string {
+  const hasBrand = brand && brand.toLowerCase() !== 'unknown';
+  if (hasBrand && styleQ) return `${brand} ${styleQ}`;
+  if (hasBrand) return `${brand} ${brandQ}`.trim();
   return styleQ || brandQ || '';
 }
 
