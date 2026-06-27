@@ -17,6 +17,7 @@ import {
   mapApiQueryToResult,
   getHistory,
   deleteHistoryItem,
+  getFeed,
   setToken,
   RateLimitError,
   postFeedback,
@@ -59,6 +60,11 @@ export default function App() {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [history, setHistory] = useState<ApiQuery[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [feed, setFeed] = useState<ApiQuery[]>([]);
+  const [feedLoading, setFeedLoading] = useState(false);
+  // fromFeed — открыли результат из ленты находок. Влияет на кнопку «назад»
+  // (вернуться в ленту, а не на главный) и скрывает блок фидбэка (фото чужое).
+  const [fromFeed, setFromFeed] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState(false);
   const [fromHistory, setFromHistory] = useState(false);
@@ -280,6 +286,7 @@ export default function App() {
     setIsBrandsOpen(false);
     setIsSimilarOpen(false);
     setFromHistory(false);
+    setFromFeed(false);
   };
 
   const activeResult = result ?? mockResult;
@@ -337,14 +344,50 @@ export default function App() {
     }
   };
 
+  const openDiscovery = async () => {
+    logEvent('feed_open');
+    setFeedLoading(true);
+    setScreen('discovery');
+    try {
+      const items = await getFeed();
+      setFeed(items ?? []);
+    } catch {
+      setFeed([]);
+    } finally {
+      setFeedLoading(false);
+    }
+  };
+
+  // openFeedItem — открыть чужую находку из ленты в обычном экране результата.
+  // fromFeed=true: назад вернёт в ленту, блок фидбэка скрыт (фото не наше).
+  const openFeedItem = (item: ApiQuery) => {
+    logEvent('feed_item_open', undefined, item.id);
+    const mapped = mapApiQueryToResult(item);
+    const imgSrc = item.image_url
+      && !item.image_url.startsWith('local://')
+      && !item.image_url.includes('minio:')
+      ? item.image_url : '';
+    setResult(mapped);
+    setImageUrl(imgSrc);
+    setLastQuery(null);
+    setFromHistory(false);
+    setFromFeed(true);
+    setScreen(mapped.confidence < 50 ? 'low-confidence' : 'result');
+  };
+
   const renderHome = () => (
     <AppShell
       title="Streetwear Finder"
       subtitle="Найди бренд по фото"
       rightSlot={
-        <button className="ghost-icon-button" type="button" onClick={openHistory} aria-label="История">
-          ☰
-        </button>
+        <div className="header-actions">
+          <button className="ghost-icon-button" type="button" onClick={openDiscovery} aria-label="Лента находок">
+            🔥
+          </button>
+          <button className="ghost-icon-button" type="button" onClick={openHistory} aria-label="История">
+            ☰
+          </button>
+        </div>
       }
     >
       <UploadCard
@@ -353,6 +396,15 @@ export default function App() {
         queriesUsed={queriesUsed}
         dailyLimit={dailyLimit}
       />
+
+      <button type="button" className="discovery-cta" onClick={openDiscovery}>
+        <div className="discovery-cta-copy">
+          <p className="eyebrow">Лента находок</p>
+          <h3>🔥 Что находят прямо сейчас</h3>
+          <p>Листай бренды и луки, которые распознают другие</p>
+        </div>
+        <span className="discovery-cta-arrow">→</span>
+      </button>
 
       <section className="feature-grid">
         <article className="info-card">
@@ -462,7 +514,7 @@ export default function App() {
   );
 
   const renderResult = () => (
-    <AppShell title="Streetwear Finder" subtitle="Совпадение найдено" onBack={() => fromHistory ? setScreen('history') : resetFlow()}>
+    <AppShell title="Streetwear Finder" subtitle="Совпадение найдено" onBack={() => fromFeed ? setScreen('discovery') : fromHistory ? setScreen('history') : resetFlow()}>
       <ResultHero
         imageUrl={imageUrl}
         brand={activeResult.brand}
@@ -472,7 +524,7 @@ export default function App() {
         note={activeResult.note}
       />
 
-      {!fromHistory && lastQuery && !feedbackSubmitted && (
+      {!fromHistory && !fromFeed && lastQuery && !feedbackSubmitted && (
         <FeedbackSection
           brand={activeResult.brand}
           brandHypothesis={activeResult.brandHypothesis}
@@ -573,6 +625,17 @@ export default function App() {
         </Accordion>
       )}
 
+      {!fromFeed && (
+        <button type="button" className="discovery-cta" onClick={openDiscovery}>
+          <div className="discovery-cta-copy">
+            <p className="eyebrow">Лента находок</p>
+            <h3>👀 Смотри, что находят другие</h3>
+            <p>Бренды, луки и вещи, которые распознают прямо сейчас</p>
+          </div>
+          <span className="discovery-cta-arrow">→</span>
+        </button>
+      )}
+
       <div className="actions-stack">
         <button className="primary-button" type="button" onClick={resetFlow}>
           Загрузить ещё фото
@@ -588,8 +651,64 @@ export default function App() {
     </AppShell>
   );
 
+  const renderDiscovery = () => (
+    <AppShell title="Streetwear Finder" subtitle="Лента находок" onBack={() => setScreen('home')}>
+      {feedLoading ? (
+        <section className="error-card">
+          <p style={{ textAlign: 'center', color: 'var(--text-secondary)', margin: 0 }}>
+            Загружаем ленту...
+          </p>
+        </section>
+      ) : feed.length === 0 ? (
+        <section className="error-card">
+          <div className="error-icon">○</div>
+          <h2>Лента пока пустая</h2>
+          <p>Здесь появятся удачные находки — бренды, которые распознали другие. Загрузи фото и стань первым.</p>
+          <div className="actions-stack" style={{ marginTop: 20 }}>
+            <button className="primary-button" type="button" onClick={() => setScreen('home')}>
+              Распознать вещь
+            </button>
+          </div>
+        </section>
+      ) : (
+        <>
+          <p className="discovery-hint">Нажми на находку — покажем бренд и где купить</p>
+          <section className="feed-grid">
+            {feed.map((item) => {
+              const r = item.result as import('./types').ApiVisionResult | null;
+              const brand = r?.brand && r.brand !== 'unknown' ? r.brand : 'Бренд';
+              const category = r?.category || '';
+              const confidence = r?.confidence_score ?? 0;
+              const price = r?.price_dupe_rub || r?.price_original_rub || '';
+              const imgSrc = item.image_url
+                && !item.image_url.startsWith('local://')
+                && !item.image_url.includes('minio:')
+                ? item.image_url : '';
+
+              return (
+                <article key={item.id} className="feed-card" onClick={() => openFeedItem(item)}>
+                  <div className="feed-image-shell">
+                    {imgSrc
+                      ? <img src={imgSrc} alt={brand} className="feed-image" loading="lazy" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+                      : <div className="feed-image-placeholder">SF</div>}
+                    <span className="feed-confidence">{confidence}%</span>
+                  </div>
+                  <div className="feed-copy">
+                    <h3>{brand}</h3>
+                    {category && <p>{category}</p>}
+                    {price && <span className="feed-price">≈ {price} ₽</span>}
+                  </div>
+                </article>
+              );
+            })}
+          </section>
+        </>
+      )}
+    </AppShell>
+  );
+
   const renderLowConfidence = () => (
-    <AppShell title="Streetwear Finder" subtitle="Бренд не подтверждён" onBack={() => fromHistory ? setScreen('history') : resetFlow()}>
+    <AppShell title="Streetwear Finder" subtitle="Бренд не подтверждён" onBack={() => fromFeed ? setScreen('discovery') : fromHistory ? setScreen('history') : resetFlow()}>
       <section className="low-confidence-card">
         <div className="warning-badge">Низкая точность</div>
         <h2>Не удалось точно определить бренд</h2>
@@ -619,7 +738,7 @@ export default function App() {
         </div>
       </section>
 
-      {!fromHistory && lastQuery && !feedbackSubmitted && (
+      {!fromHistory && !fromFeed && lastQuery && !feedbackSubmitted && (
         <FeedbackSection
           brand={activeResult.brand}
           brandHypothesis={activeResult.brandHypothesis}
@@ -874,6 +993,7 @@ export default function App() {
         {screen === 'low-confidence' && renderLowConfidence()}
         {screen === 'rate-limit' && renderRateLimit()}
         {screen === 'history' && renderHistory()}
+        {screen === 'discovery' && renderDiscovery()}
         {screen === 'error' && renderError()}
       </div>
     </>

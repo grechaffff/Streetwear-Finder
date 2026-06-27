@@ -89,6 +89,7 @@ func main() {
 	authHandler := handler.NewAuthHandler(userRepo, rdb, cfg.Telegram.BotToken, jwtSecret, cfg.Server.DailyQueryLimit)
 	imageHandler := handler.NewImageHandler(queryRepo, userRepo, visionSvc, s3Client, eventHub)
 	historyHandler := handler.NewHistoryHandler(queryRepo)
+	feedHandler := handler.NewFeedHandler(queryRepo)
 	feedbackHandler := handler.NewFeedbackHandler(feedbackRepo, metricsRepo)
 	metricsHandler := handler.NewMetricsHandler(metricsRepo)
 	botHandler := handler.NewBotHandler(cfg.Telegram.BotToken, cfg.Telegram.AppURL, cfg.Telegram.OwnerID, statsRepo, userRepo)
@@ -136,6 +137,10 @@ func main() {
 			r.Get("/image/{id}/stream", imageHandler.Stream)
 			r.Get("/history", historyHandler.List)
 			r.Delete("/history/{id}", historyHandler.Delete)
+
+			// Лента находок: публичные обезличенные распознавания других юзеров
+			r.Get("/feed", feedHandler.List)
+			r.Post("/feed/{id}/hide", feedHandler.Hide)
 
 			// Пользовательская обратная связь + продуктовые события
 			r.Post("/feedback", feedbackHandler.Submit)

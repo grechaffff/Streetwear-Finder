@@ -3,10 +3,16 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/streetfinder/app/internal/model"
 )
+
+// feedThreshold — минимальный confidence_score, при котором удачное
+// распознавание попадает в публичную ленту находок. Ниже — не показываем,
+// чтобы не засорять ленту сомнительными результатами.
+const feedThreshold = 70
 
 type QueryRepository struct {
 	db *pgxpool.Pool
@@ -44,11 +50,19 @@ func (r *QueryRepository) UpdateResult(ctx context.Context, id int64, result *mo
 		return err
 	}
 
+	// Право на попадание в ленту: уверенно опознанный бренд. Публичность
+	// картинки (image_url) добавляется условием в SQL — на этот момент она
+	// уже финальная (S3-загрузка идёт до runVision). См. migrations/007_feed.sql.
+	brand := strings.TrimSpace(strings.ToLower(result.Brand))
+	feedEligible := result.ConfidenceScore >= feedThreshold &&
+		brand != "" && brand != "unknown" && brand != "неизвестный бренд"
+
 	_, err = r.db.Exec(ctx, `
 		UPDATE queries
-		SET result = $1, similar_items = $2, status = 'done', processing_ms = $3
-		WHERE id = $4
-	`, resultJSON, similarJSON, processingMS, id)
+		SET result = $1, similar_items = $2, status = 'done', processing_ms = $3,
+		    is_public = ($4 AND image_url LIKE 'http%' AND image_url NOT LIKE '%minio%')
+		WHERE id = $5
+	`, resultJSON, similarJSON, processingMS, feedEligible, id)
 	return err
 }
 
@@ -114,6 +128,45 @@ func (r *QueryRepository) ListByUser(ctx context.Context, userID int64, limit, o
 func (r *QueryRepository) Delete(ctx context.Context, id, userID int64) error {
 	_, err := r.db.Exec(ctx, `
 		DELETE FROM queries WHERE id = $1 AND user_id = $2
+	`, id, userID)
+	return err
+}
+
+// ListFeed возвращает публичную обезличенную ленту находок: чужие удачные
+// распознавания (is_public, проставляется в UpdateResult). user_id намеренно
+// НЕ выбирается и остаётся 0 — лента анонимна, авторов не раскрываем.
+func (r *QueryRepository) ListFeed(ctx context.Context, limit, offset int) ([]*model.Query, error) {
+	rows, err := r.db.Query(ctx, `
+		SELECT id, image_url, result, similar_items, status, processing_ms, created_at
+		FROM queries
+		WHERE is_public = TRUE AND hidden_from_feed = FALSE
+		ORDER BY created_at DESC
+		LIMIT $1 OFFSET $2
+	`, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	queries := make([]*model.Query, 0)
+	for rows.Next() {
+		q := &model.Query{}
+		if err := rows.Scan(
+			&q.ID, &q.ImageURL, &q.Result, &q.SimilarItems,
+			&q.Status, &q.ProcessingMS, &q.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		queries = append(queries, q)
+	}
+	return queries, rows.Err()
+}
+
+// HideFromFeed убирает запись из публичной ленты по желанию её автора.
+// Проверка user_id гарантирует, что скрыть можно только собственное фото.
+func (r *QueryRepository) HideFromFeed(ctx context.Context, id, userID int64) error {
+	_, err := r.db.Exec(ctx, `
+		UPDATE queries SET hidden_from_feed = TRUE WHERE id = $1 AND user_id = $2
 	`, id, userID)
 	return err
 }

@@ -166,6 +166,29 @@ export async function deleteHistoryItem(id: number): Promise<void> {
   await throwIfNotOk(res);
 }
 
+// ─── Лента находок ─────────────────────────────────────────────────────
+// Публичные обезличенные распознавания других юзеров. Бэк отдаёт тот же
+// shape, что и история (ApiQuery), но без user_id — поэтому переиспользуем
+// mapApiQueryToResult и экран результата.
+
+export async function getFeed(limit = 24, offset = 0): Promise<ApiQuery[]> {
+  const res = await fetch(`${BASE}/feed?limit=${limit}&offset=${offset}`, {
+    headers: authHeaders(),
+  });
+  await throwIfNotOk(res);
+  return res.json();
+}
+
+// hideFromFeed убирает собственное фото из ленты. Fire-and-forget: ошибку
+// не показываем юзеру, ленту обновляем оптимистично на клиенте.
+export async function hideFromFeed(id: number): Promise<void> {
+  const res = await fetch(`${BASE}/feed/${id}/hide`, {
+    method: 'POST',
+    headers: authHeaders(),
+  });
+  await throwIfNotOk(res);
+}
+
 // ─── Feedback / Metrics ────────────────────────────────────────────────
 
 export type Verdict = 'correct' | 'wrong' | 'unknown';

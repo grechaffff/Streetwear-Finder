@@ -9,7 +9,8 @@ export type Screen =
   | 'low-confidence'
   | 'error'
   | 'rate-limit'
-  | 'history';
+  | 'history'
+  | 'discovery';
 
 export interface StoreLink {
   id: string;
