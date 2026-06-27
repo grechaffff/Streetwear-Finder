@@ -141,6 +141,8 @@ func main() {
 			// Лента находок: публичные обезличенные распознавания других юзеров
 			r.Get("/feed", feedHandler.List)
 			r.Post("/feed/{id}/hide", feedHandler.Hide)
+			r.Post("/feed/{id}/like", feedHandler.Like)
+			r.Delete("/feed/{id}/like", feedHandler.Unlike)
 
 			// Пользовательская обратная связь + продуктовые события
 			r.Post("/feedback", feedbackHandler.Submit)

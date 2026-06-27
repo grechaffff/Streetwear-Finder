@@ -121,3 +121,16 @@ export interface ApiQuery {
   processing_ms: number | null;
   created_at: string;
 }
+
+// Карточка ленты находок — обезличенный ApiQuery (без user_id) + лайки.
+// result/similar_items совпадают с ApiQuery, поэтому mapApiQueryToResult
+// принимает и то, и другое.
+export interface ApiFeedItem {
+  id: number;
+  image_url: string;
+  result: ApiVisionResult | Record<string, never>;
+  similar_items: ApiSimilarItem[];
+  created_at: string;
+  like_count: number;
+  liked_by_me: boolean;
+}

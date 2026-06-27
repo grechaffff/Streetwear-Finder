@@ -26,6 +26,20 @@ type Query struct {
 	CreatedAt    time.Time       `json:"created_at" db:"created_at"`
 }
 
+// FeedItem — обезличенная карточка для публичной ленты находок. Намеренно НЕ
+// содержит user_id (автора не раскрываем). Поля result/similar_items совпадают
+// с Query, поэтому фронт переиспользует mapApiQueryToResult и экран результата.
+// LikeCount/LikedByMe наполняются из таблицы feed_likes в ListFeed.
+type FeedItem struct {
+	ID           int64           `json:"id"`
+	ImageURL     string          `json:"image_url"`
+	Result       json.RawMessage `json:"result"`
+	SimilarItems json.RawMessage `json:"similar_items"`
+	CreatedAt    time.Time       `json:"created_at"`
+	LikeCount    int             `json:"like_count"`
+	LikedByMe    bool            `json:"liked_by_me"`
+}
+
 // SimilarItem — конкретный похожий товар с маркетплейса (Google Lens / WB API).
 // Хранится в JSONB-колонке queries.similar_items.
 type SimilarItem struct {

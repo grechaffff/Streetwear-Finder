@@ -18,13 +18,15 @@ import {
   getHistory,
   deleteHistoryItem,
   getFeed,
+  likeFeedItem,
+  unlikeFeedItem,
   setToken,
   RateLimitError,
   postFeedback,
   logEvent,
 } from './api/client';
 import { hapticLight, hapticSuccess, shareToTelegram } from './lib/tg';
-import type { ApiQuery, DetectionResult, Screen } from './types';
+import type { ApiFeedItem, ApiQuery, DetectionResult, Screen } from './types';
 
 declare global {
   interface Window {
@@ -60,7 +62,7 @@ export default function App() {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [history, setHistory] = useState<ApiQuery[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
-  const [feed, setFeed] = useState<ApiQuery[]>([]);
+  const [feed, setFeed] = useState<ApiFeedItem[]>([]);
   const [feedLoading, setFeedLoading] = useState(false);
   // fromFeed — открыли результат из ленты находок. Влияет на кнопку «назад»
   // (вернуться в ленту, а не на главный) и скрывает блок фидбэка (фото чужое).
@@ -358,9 +360,22 @@ export default function App() {
     }
   };
 
+  // toggleLike — лайк/анлайк находки. Оптимистично обновляем счётчик локально,
+  // запрос уходит fire-and-forget.
+  const toggleLike = (item: ApiFeedItem) => {
+    hapticLight();
+    const nextLiked = !item.liked_by_me;
+    if (nextLiked) likeFeedItem(item.id); else unlikeFeedItem(item.id);
+    logEvent(nextLiked ? 'feed_like' : 'feed_unlike', undefined, item.id);
+    setFeed((prev) => prev.map((f) =>
+      f.id === item.id
+        ? { ...f, liked_by_me: nextLiked, like_count: Math.max(0, f.like_count + (nextLiked ? 1 : -1)) }
+        : f));
+  };
+
   // openFeedItem — открыть чужую находку из ленты в обычном экране результата.
   // fromFeed=true: назад вернёт в ленту, блок фидбэка скрыт (фото не наше).
-  const openFeedItem = (item: ApiQuery) => {
+  const openFeedItem = (item: ApiFeedItem) => {
     logEvent('feed_item_open', undefined, item.id);
     const mapped = mapApiQueryToResult(item);
     const imgSrc = item.image_url
@@ -651,61 +666,116 @@ export default function App() {
     </AppShell>
   );
 
-  const renderDiscovery = () => (
-    <AppShell title="Streetwear Finder" subtitle="Лента находок" onBack={() => setScreen('home')}>
-      {feedLoading ? (
-        <section className="error-card">
-          <p style={{ textAlign: 'center', color: 'var(--text-secondary)', margin: 0 }}>
-            Загружаем ленту...
-          </p>
-        </section>
-      ) : feed.length === 0 ? (
-        <section className="error-card">
-          <div className="error-icon">○</div>
-          <h2>Лента пока пустая</h2>
-          <p>Здесь появятся удачные находки — бренды, которые распознали другие. Загрузи фото и стань первым.</p>
-          <div className="actions-stack" style={{ marginTop: 20 }}>
-            <button className="primary-button" type="button" onClick={() => setScreen('home')}>
-              Распознать вещь
-            </button>
-          </div>
-        </section>
-      ) : (
-        <>
-          <p className="discovery-hint">Нажми на находку — покажем бренд и где купить</p>
-          <section className="feed-grid">
-            {feed.map((item) => {
-              const r = item.result as import('./types').ApiVisionResult | null;
-              const brand = r?.brand && r.brand !== 'unknown' ? r.brand : 'Бренд';
-              const category = r?.category || '';
-              const confidence = r?.confidence_score ?? 0;
-              const price = r?.price_dupe_rub || r?.price_original_rub || '';
-              const imgSrc = item.image_url
-                && !item.image_url.startsWith('local://')
-                && !item.image_url.includes('minio:')
-                ? item.image_url : '';
-
-              return (
-                <article key={item.id} className="feed-card" onClick={() => openFeedItem(item)}>
-                  <div className="feed-image-shell">
-                    {imgSrc
-                      ? <img src={imgSrc} alt={brand} className="feed-image" loading="lazy" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
-                      : <div className="feed-image-placeholder">SF</div>}
-                    <span className="feed-confidence">{confidence}%</span>
-                  </div>
-                  <div className="feed-copy">
-                    <h3>{brand}</h3>
-                    {category && <p>{category}</p>}
-                    {price && <span className="feed-price">≈ {price} ₽</span>}
-                  </div>
-                </article>
-              );
-            })}
+  const renderDiscovery = () => {
+    if (feedLoading) {
+      return (
+        <AppShell title="Streetwear Finder" subtitle="Лента находок" onBack={() => setScreen('home')}>
+          <section className="error-card">
+            <p style={{ textAlign: 'center', color: 'var(--text-secondary)', margin: 0 }}>
+              Загружаем ленту...
+            </p>
           </section>
-        </>
-      )}
-    </AppShell>
-  );
+        </AppShell>
+      );
+    }
+
+    if (feed.length === 0) {
+      return (
+        <AppShell title="Streetwear Finder" subtitle="Лента находок" onBack={() => setScreen('home')}>
+          <section className="error-card">
+            <div className="error-icon">○</div>
+            <h2>Лента пока пустая</h2>
+            <p>Здесь появятся удачные находки — бренды, которые распознали другие. Загрузи фото и стань первым.</p>
+            <div className="actions-stack" style={{ marginTop: 20 }}>
+              <button className="primary-button" type="button" onClick={() => setScreen('home')}>
+                Распознать вещь
+              </button>
+            </div>
+          </section>
+        </AppShell>
+      );
+    }
+
+    // Полноэкранная вертикальная лента со scroll-snap: один бренд = один экран,
+    // свайп вниз листает к следующему. Рендерим вне AppShell, чтобы занять весь
+    // вьюпорт без верхней панели — иммерсивно, как в коротких видео.
+    return (
+      <div className="feed-screen">
+        <button className="feed-back" type="button" onClick={() => setScreen('home')} aria-label="Назад">
+          ←
+        </button>
+
+        {feed.map((item, index) => {
+          const r = item.result as import('./types').ApiVisionResult | null;
+          const brand = r?.brand && r.brand !== 'unknown' ? r.brand : 'Бренд';
+          const category = r?.category || '';
+          const color = r?.color || '';
+          const confidence = r?.confidence_score ?? 0;
+          const price = r?.price_dupe_rub || r?.price_original_rub || '';
+          const imgSrc = item.image_url
+            && !item.image_url.startsWith('local://')
+            && !item.image_url.includes('minio:')
+            ? item.image_url : '';
+          const meta = [category, color].filter(Boolean).join(' · ');
+
+          return (
+            <article key={item.id} className="feed-slide">
+              {/* Размытый backdrop из той же картинки — закрывает поля у
+                  непрямоугольных фото, чтобы экран не выглядел пустым. */}
+              {imgSrc && (
+                <div className="feed-slide-bg" style={{ backgroundImage: `url(${imgSrc})` }} />
+              )}
+              <div className="feed-slide-media">
+                {imgSrc ? (
+                  <img
+                    src={imgSrc}
+                    alt={brand}
+                    className="feed-slide-img"
+                    loading="lazy"
+                    onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = 'hidden'; }}
+                  />
+                ) : (
+                  <div className="feed-slide-fallback">{brand.slice(0, 2).toUpperCase()}</div>
+                )}
+              </div>
+
+              <div className="feed-actions">
+                <button
+                  className={`feed-like${item.liked_by_me ? ' feed-like--on' : ''}`}
+                  type="button"
+                  onClick={() => toggleLike(item)}
+                  aria-label={item.liked_by_me ? 'Убрать лайк' : 'Нравится'}
+                >
+                  <span className="feed-like-heart">{item.liked_by_me ? '❤️' : '🤍'}</span>
+                  {item.like_count > 0 && <span className="feed-like-count">{item.like_count}</span>}
+                </button>
+              </div>
+
+              <div className="feed-slide-overlay">
+                <div className="feed-slide-meta">
+                  <span className="feed-slide-conf">🔥 {confidence}%</span>
+                  {meta && <span className="feed-slide-cat">{meta}</span>}
+                </div>
+                <h2 className="feed-slide-brand">{brand}</h2>
+                {price && <p className="feed-slide-price">от ≈ {price} ₽</p>}
+                <button
+                  className="feed-slide-cta"
+                  type="button"
+                  onClick={() => openFeedItem(item)}
+                >
+                  Подробнее и где купить <span aria-hidden>→</span>
+                </button>
+              </div>
+
+              {index === 0 && feed.length > 1 && (
+                <div className="feed-swipe-hint">Листай вверх ↑</div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    );
+  };
 
   const renderLowConfidence = () => (
     <AppShell title="Streetwear Finder" subtitle="Бренд не подтверждён" onBack={() => fromFeed ? setScreen('discovery') : fromHistory ? setScreen('history') : resetFlow()}>

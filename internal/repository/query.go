@@ -133,33 +133,64 @@ func (r *QueryRepository) Delete(ctx context.Context, id, userID int64) error {
 }
 
 // ListFeed возвращает публичную обезличенную ленту находок: чужие удачные
-// распознавания (is_public, проставляется в UpdateResult). user_id намеренно
-// НЕ выбирается и остаётся 0 — лента анонимна, авторов не раскрываем.
-func (r *QueryRepository) ListFeed(ctx context.Context, limit, offset int) ([]*model.Query, error) {
+// распознавания (is_public, проставляется в UpdateResult). Лента анонимна —
+// автор (user_id) не раскрывается.
+//
+// Дедуп по бренду: DISTINCT ON (lower(brand)) оставляет по одному — самому
+// свежему — фото на каждый бренд, чтобы лента была разнообразной, без подряд
+// идущих одинаковых брендов. Внешний ORDER BY возвращает порядок по свежести.
+//
+// like_count / liked_by_me считаются из feed_likes; viewerID — текущий юзер
+// (для подсветки уже поставленного лайка).
+func (r *QueryRepository) ListFeed(ctx context.Context, viewerID int64, limit, offset int) ([]*model.FeedItem, error) {
 	rows, err := r.db.Query(ctx, `
-		SELECT id, image_url, result, similar_items, status, processing_ms, created_at
-		FROM queries
-		WHERE is_public = TRUE AND hidden_from_feed = FALSE
-		ORDER BY created_at DESC
-		LIMIT $1 OFFSET $2
-	`, limit, offset)
+		SELECT t.id, t.image_url, t.result, t.similar_items, t.created_at,
+		       (SELECT count(*) FROM feed_likes fl WHERE fl.query_id = t.id) AS like_count,
+		       EXISTS (SELECT 1 FROM feed_likes fl WHERE fl.query_id = t.id AND fl.user_id = $1) AS liked_by_me
+		FROM (
+			SELECT DISTINCT ON (lower(result->>'brand'))
+			       id, image_url, result, similar_items, created_at
+			FROM queries
+			WHERE is_public = TRUE AND hidden_from_feed = FALSE
+			ORDER BY lower(result->>'brand'), created_at DESC
+		) t
+		ORDER BY t.created_at DESC
+		LIMIT $2 OFFSET $3
+	`, viewerID, limit, offset)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	queries := make([]*model.Query, 0)
+	items := make([]*model.FeedItem, 0)
 	for rows.Next() {
-		q := &model.Query{}
+		it := &model.FeedItem{}
 		if err := rows.Scan(
-			&q.ID, &q.ImageURL, &q.Result, &q.SimilarItems,
-			&q.Status, &q.ProcessingMS, &q.CreatedAt,
+			&it.ID, &it.ImageURL, &it.Result, &it.SimilarItems,
+			&it.CreatedAt, &it.LikeCount, &it.LikedByMe,
 		); err != nil {
 			return nil, err
 		}
-		queries = append(queries, q)
+		items = append(items, it)
 	}
-	return queries, rows.Err()
+	return items, rows.Err()
+}
+
+// Like ставит лайк находке. Идемпотентно: повторный лайк не плодит дублей.
+func (r *QueryRepository) Like(ctx context.Context, queryID, userID int64) error {
+	_, err := r.db.Exec(ctx, `
+		INSERT INTO feed_likes (query_id, user_id) VALUES ($1, $2)
+		ON CONFLICT (query_id, user_id) DO NOTHING
+	`, queryID, userID)
+	return err
+}
+
+// Unlike убирает лайк.
+func (r *QueryRepository) Unlike(ctx context.Context, queryID, userID int64) error {
+	_, err := r.db.Exec(ctx, `
+		DELETE FROM feed_likes WHERE query_id = $1 AND user_id = $2
+	`, queryID, userID)
+	return err
 }
 
 // HideFromFeed убирает запись из публичной ленты по желанию её автора.

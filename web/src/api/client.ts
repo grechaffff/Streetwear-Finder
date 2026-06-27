@@ -1,6 +1,8 @@
 import type {
   ApiAuthResponse,
+  ApiFeedItem,
   ApiQuery,
+  ApiSimilarItem,
   ApiVisionResult,
   BrandOption,
   DetectionResult,
@@ -171,7 +173,7 @@ export async function deleteHistoryItem(id: number): Promise<void> {
 // shape, что и история (ApiQuery), но без user_id — поэтому переиспользуем
 // mapApiQueryToResult и экран результата.
 
-export async function getFeed(limit = 24, offset = 0): Promise<ApiQuery[]> {
+export async function getFeed(limit = 24, offset = 0): Promise<ApiFeedItem[]> {
   const res = await fetch(`${BASE}/feed?limit=${limit}&offset=${offset}`, {
     headers: authHeaders(),
   });
@@ -187,6 +189,24 @@ export async function hideFromFeed(id: number): Promise<void> {
     headers: authHeaders(),
   });
   await throwIfNotOk(res);
+}
+
+// likeFeedItem / unlikeFeedItem — лайк находки. Fire-and-forget, лайк
+// обновляется оптимистично на клиенте, ошибку не показываем.
+export function likeFeedItem(id: number): void {
+  void fetch(`${BASE}/feed/${id}/like`, {
+    method: 'POST',
+    headers: authHeaders(),
+    keepalive: true,
+  }).catch(() => null);
+}
+
+export function unlikeFeedItem(id: number): void {
+  void fetch(`${BASE}/feed/${id}/like`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+    keepalive: true,
+  }).catch(() => null);
 }
 
 // ─── Feedback / Metrics ────────────────────────────────────────────────
@@ -355,7 +375,10 @@ function buildDupeQuery(brand: string, styleQ: string, brandQ: string): string {
 // mapApiQueryToResult конвертит ответ бэка в DetectionResult для UI.
 // Если задан brandOverride — используем его как бренд (юзер сказал в фидбеке
 // «не то, это X»), brand_queries и dupe-запрос пересобираем под новый бренд.
-export function mapApiQueryToResult(query: ApiQuery, brandOverride?: string): DetectionResult {
+export function mapApiQueryToResult(
+  query: { result: ApiVisionResult | Record<string, never>; similar_items: ApiSimilarItem[] },
+  brandOverride?: string,
+): DetectionResult {
   const r = query.result as ApiVisionResult;
 
   const confidenceScore =
