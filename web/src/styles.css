@@ -1819,6 +1819,29 @@ button {
   100% { transform: scale(1); }
 }
 
+/* Финальный слайд «это все находки» */
+.feed-slide--end { background: var(--bg); }
+.feed-end {
+  text-align: center;
+  padding: 0 32px;
+  max-width: 360px;
+}
+.feed-end-icon {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--bg);
+  background: var(--accent);
+  border-radius: 50%;
+}
+.feed-end h2 { margin: 0 0 8px; font-size: 22px; }
+.feed-end p { margin: 0; font-size: 14px; color: var(--text-secondary); }
+
 /* Подсказка свайпа на первом слайде */
 .feed-swipe-hint {
   position: absolute;

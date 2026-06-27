@@ -64,6 +64,11 @@ export default function App() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [feed, setFeed] = useState<ApiFeedItem[]>([]);
   const [feedLoading, setFeedLoading] = useState(false);
+  const [feedHasMore, setFeedHasMore] = useState(true);
+  // feedLoadingRef — синхронный замок против двойной подгрузки: события скролла
+  // сыпятся быстрее, чем обновляется state, поэтому полагаемся на ref, а не на
+  // useState.
+  const feedLoadingRef = useRef(false);
   // fromFeed — открыли результат из ленты находок. Влияет на кнопку «назад»
   // (вернуться в ленту, а не на главный) и скрывает блок фидбэка (фото чужое).
   const [fromFeed, setFromFeed] = useState(false);
@@ -346,17 +351,55 @@ export default function App() {
     }
   };
 
+  const FEED_PAGE = 24;
+
   const openDiscovery = async () => {
     logEvent('feed_open');
     setFeedLoading(true);
+    setFeed([]);
+    setFeedHasMore(true);
+    feedLoadingRef.current = false;
     setScreen('discovery');
     try {
-      const items = await getFeed();
+      const items = await getFeed(FEED_PAGE, 0);
       setFeed(items ?? []);
+      setFeedHasMore((items?.length ?? 0) === FEED_PAGE);
     } catch {
       setFeed([]);
+      setFeedHasMore(false);
     } finally {
       setFeedLoading(false);
+    }
+  };
+
+  // loadMoreFeed подтягивает следующую страницу ленты и дописывает её в конец.
+  // Дедуп по id на клиенте — на случай если между запросами добавились новые
+  // распознавания и offset-пагинация чуть сдвинулась. Стоп, когда сервер вернул
+  // меньше страницы (бренды кончились).
+  const loadMoreFeed = async () => {
+    if (feedLoadingRef.current || !feedHasMore) return;
+    feedLoadingRef.current = true;
+    try {
+      const items = await getFeed(FEED_PAGE, feed.length);
+      setFeed((prev) => {
+        const seen = new Set(prev.map((f) => f.id));
+        const fresh = (items ?? []).filter((f) => !seen.has(f.id));
+        return [...prev, ...fresh];
+      });
+      setFeedHasMore((items?.length ?? 0) === FEED_PAGE);
+    } catch {
+      // сеть моргнула — не помечаем конец, дадим повторить на следующем скролле
+    } finally {
+      feedLoadingRef.current = false;
+    }
+  };
+
+  // handleFeedScroll — догружаем за ~1.5 экрана до конца, чтобы переход был
+  // бесшовным и юзер не упирался в пустоту.
+  const handleFeedScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < el.clientHeight * 1.5) {
+      loadMoreFeed();
     }
   };
 
@@ -700,7 +743,7 @@ export default function App() {
     // свайп вниз листает к следующему. Рендерим вне AppShell, чтобы занять весь
     // вьюпорт без верхней панели — иммерсивно, как в коротких видео.
     return (
-      <div className="feed-screen">
+      <div className="feed-screen" onScroll={handleFeedScroll}>
         <button className="feed-back" type="button" onClick={() => setScreen('home')} aria-label="Назад">
           ←
         </button>
@@ -773,6 +816,21 @@ export default function App() {
             </article>
           );
         })}
+
+        {!feedHasMore && (
+          <article className="feed-slide feed-slide--end">
+            <div className="feed-end">
+              <div className="feed-end-icon">✓</div>
+              <h2>Это все находки</h2>
+              <p>Ты просмотрел всю ленту. Загляни позже — появятся новые бренды.</p>
+              <div className="actions-stack" style={{ marginTop: 20 }}>
+                <button className="primary-button" type="button" onClick={() => setScreen('home')}>
+                  Распознать свою вещь
+                </button>
+              </div>
+            </div>
+          </article>
+        )}
       </div>
     );
   };
