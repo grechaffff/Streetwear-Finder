@@ -55,6 +55,28 @@ func (r *UserRepository) Upsert(ctx context.Context, telegramID int64, username,
 	return u, err
 }
 
+// ListAllTelegramIDs возвращает telegram_id всех пользователей — для рассылки
+// по базе бота. Пропускаем нулевые id (на всякий случай).
+func (r *UserRepository) ListAllTelegramIDs(ctx context.Context) ([]int64, error) {
+	rows, err := r.db.Query(ctx, `
+		SELECT telegram_id FROM users WHERE telegram_id <> 0 ORDER BY id
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	ids := make([]int64, 0)
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 func (r *UserRepository) IncrementQueryCount(ctx context.Context, userID int64) error {
 	_, err := r.db.Exec(ctx, `
 		UPDATE users

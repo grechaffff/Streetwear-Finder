@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/streetfinder/app/internal/repository"
@@ -20,6 +21,12 @@ type BotHandler struct {
 	stats     *repository.StatsRepository
 	users     *repository.UserRepository
 	startTime time.Time
+
+	// pendingMsg — черновик рассылки, ожидающий подтверждения через
+	// /broadcast_send. Двухшаговая отправка защищает от случайного блата по
+	// всей базе. mu защищает доступ из webhook-горутин.
+	mu         sync.Mutex
+	pendingMsg string
 }
 
 func NewBotHandler(botToken, appURL string, ownerID int64, stats *repository.StatsRepository, users *repository.UserRepository) *BotHandler {
@@ -136,6 +143,27 @@ func (h *BotHandler) Webhook(w http.ResponseWriter, r *http.Request) {
 			h.sendMessage(upd.Message.Chat.ID, "⛔ Команда доступна только администратору.")
 		} else {
 			h.sendStats(upd.Message.Chat.ID)
+		}
+	case text == "/broadcast_send":
+		if h.isOwner(upd.Message.From.ID) {
+			h.runBroadcast(upd.Message.Chat.ID)
+		} else {
+			h.sendMessage(upd.Message.Chat.ID, "⛔ Команда доступна только администратору.")
+		}
+	case text == "/broadcast_cancel":
+		if h.isOwner(upd.Message.From.ID) {
+			h.mu.Lock()
+			h.pendingMsg = ""
+			h.mu.Unlock()
+			h.sendMessage(upd.Message.Chat.ID, "🗑 Черновик рассылки удалён.")
+		} else {
+			h.sendMessage(upd.Message.Chat.ID, "⛔ Команда доступна только администратору.")
+		}
+	case strings.HasPrefix(text, "/broadcast"):
+		if h.isOwner(upd.Message.From.ID) {
+			h.stageBroadcast(upd.Message.Chat.ID, strings.TrimSpace(strings.TrimPrefix(text, "/broadcast")))
+		} else {
+			h.sendMessage(upd.Message.Chat.ID, "⛔ Команда доступна только администратору.")
 		}
 	default:
 	}
@@ -258,6 +286,125 @@ func (h *BotHandler) sendWelcome(chatID int64) {
 		return
 	}
 	defer resp.Body.Close()
+}
+
+// isOwner — рассылка разрешена только владельцу. Если OWNER_ID не задан
+// (h.ownerID == 0), рассылка недоступна никому — чтобы случайно не дать доступ
+// к блату по всей базе в неправильно сконфигурированном окружении.
+func (h *BotHandler) isOwner(fromID int64) bool {
+	return h.ownerID != 0 && fromID == h.ownerID
+}
+
+// stageBroadcast сохраняет черновик рассылки и показывает админу превью ровно
+// так, как его увидят пользователи (с кнопкой «Открыть»), плюс число
+// получателей. Реальная отправка — отдельной командой /broadcast_send.
+func (h *BotHandler) stageBroadcast(chatID int64, body string) {
+	if body == "" {
+		h.sendMessage(chatID, "📣 <b>Рассылка</b>\n\nИспользование:\n<code>/broadcast текст сообщения</code>\n\nПоддерживается HTML (&lt;b&gt;, &lt;i&gt;). После черновика подтверди отправку — <code>/broadcast_send</code>.")
+		return
+	}
+
+	h.mu.Lock()
+	h.pendingMsg = body
+	h.mu.Unlock()
+
+	ids, err := h.users.ListAllTelegramIDs(context.Background())
+	if err != nil {
+		h.sendMessage(chatID, "❌ Ошибка подсчёта получателей: "+err.Error())
+		return
+	}
+
+	// Превью — тем же методом, что и реальная рассылка (с кнопкой).
+	h.sendBroadcast(chatID, body)
+	h.sendMessage(chatID, fmt.Sprintf(
+		"👆 Так увидят пользователи.\nПолучателей: <b>%d</b>\n\nОтправить — /broadcast_send\nОтменить — /broadcast_cancel",
+		len(ids),
+	))
+}
+
+// runBroadcast рассылает сохранённый черновик всем пользователям. Отправка идёт
+// в фоне с паузой ~50мс между сообщениями (≈20/сек — под лимиты Telegram),
+// 429 (flood) обрабатывается с учётом retry_after. По завершении админу
+// приходит сводка доставлено/не доставлено.
+func (h *BotHandler) runBroadcast(adminChat int64) {
+	h.mu.Lock()
+	text := h.pendingMsg
+	h.pendingMsg = ""
+	h.mu.Unlock()
+
+	if text == "" {
+		h.sendMessage(adminChat, "Нет черновика. Сначала: <code>/broadcast текст</code>")
+		return
+	}
+
+	ids, err := h.users.ListAllTelegramIDs(context.Background())
+	if err != nil {
+		h.sendMessage(adminChat, "❌ Ошибка получения списка юзеров: "+err.Error())
+		return
+	}
+
+	h.sendMessage(adminChat, fmt.Sprintf("📣 Рассылка пошла: <b>%d</b> получателей. Сообщу по завершении.", len(ids)))
+
+	go func() {
+		sent, failed := 0, 0
+		for _, id := range ids {
+			if h.sendBroadcast(id, text) {
+				sent++
+			} else {
+				failed++
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		h.sendMessage(adminChat, fmt.Sprintf(
+			"✅ Рассылка завершена.\nДоставлено: <b>%d</b>\nНе доставлено (блок/ошибка): <b>%d</b>",
+			sent, failed,
+		))
+	}()
+}
+
+// sendBroadcast отправляет одно сообщение рассылки с кнопкой открытия Mini App.
+// Возвращает true при успехе. На 429 (flood control) ждёт retry_after и делает
+// один повтор. 403 (юзер заблокировал бота) — обычный неуспех, не критично.
+func (h *BotHandler) sendBroadcast(chatID int64, text string) bool {
+	url := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", h.botToken)
+	payload := map[string]any{
+		"chat_id":    chatID,
+		"parse_mode": "HTML",
+		"text":       text,
+		"reply_markup": map[string]any{
+			"inline_keyboard": [][]map[string]any{
+				{
+					{
+						"text":    "🔥 Открыть ленту находок",
+						"web_app": map[string]string{"url": h.appURL},
+					},
+				},
+			},
+		},
+	}
+	body, _ := json.Marshal(payload)
+	resp, err := http.Post(url, "application/json", bytes.NewReader(body))
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode == http.StatusTooManyRequests {
+		var r struct {
+			Parameters struct {
+				RetryAfter int `json:"retry_after"`
+			} `json:"parameters"`
+		}
+		json.NewDecoder(resp.Body).Decode(&r)
+		wait := r.Parameters.RetryAfter
+		if wait <= 0 {
+			wait = 1
+		}
+		time.Sleep(time.Duration(wait) * time.Second)
+		return h.sendBroadcast(chatID, text)
+	}
+
+	return resp.StatusCode == http.StatusOK
 }
 
 func (h *BotHandler) sendMessage(chatID int64, text string) {
