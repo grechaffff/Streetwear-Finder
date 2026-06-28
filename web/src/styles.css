@@ -1625,6 +1625,77 @@ button {
   flex-shrink: 0;
 }
 
+/* Полоса «Сейчас находят» под результатом — горизонтальный скролл миниатюр */
+.feed-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.feed-preview-all {
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.feed-preview-row {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -18px;
+  padding: 2px 18px;
+  scroll-snap-type: x proximity;
+}
+.feed-preview-row::-webkit-scrollbar { display: none; }
+.feed-preview-card {
+  flex: 0 0 auto;
+  width: 104px;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  scroll-snap-align: start;
+}
+.feed-preview-img-shell {
+  width: 104px;
+  height: 132px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--surface-strong);
+  border: 1px solid var(--border-strong);
+  transition: border-color 0.15s;
+}
+.feed-preview-card:active .feed-preview-img-shell { border-color: var(--accent); }
+.feed-preview-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.feed-preview-ph {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 16px;
+  color: var(--accent);
+}
+.feed-preview-brand {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* ── Полноэкранная вертикальная лента (scroll-snap, "как в коротких видео") ── */
 
 .feed-screen {

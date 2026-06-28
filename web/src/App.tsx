@@ -69,6 +69,9 @@ export default function App() {
   // сыпятся быстрее, чем обновляется state, поэтому полагаемся на ref, а не на
   // useState.
   const feedLoadingRef = useRef(false);
+  // feedPreview — несколько находок для полосы «Сейчас находят» под результатом.
+  // Это главный вход в ленту: живые миниатюры конвертят сильно лучше кнопки.
+  const [feedPreview, setFeedPreview] = useState<ApiFeedItem[]>([]);
   // fromFeed — открыли результат из ленты находок. Влияет на кнопку «назад»
   // (вернуться в ленту, а не на главный) и скрывает блок фидбэка (фото чужое).
   const [fromFeed, setFromFeed] = useState(false);
@@ -202,6 +205,15 @@ export default function App() {
   useEffect(() => {
     setSelectedQuery(result?.searchQueries[0] ?? '');
   }, [result]);
+
+  // Подгружаем превью ленты, когда юзер впервые попадает на экран результата.
+  // Один раз за сессию; если бэкенда нет (mock) — тихо пропускаем, полосы не
+  // будет.
+  useEffect(() => {
+    if ((screen === 'result' || screen === 'low-confidence') && feedPreview.length === 0) {
+      getFeed(8, 0).then((items) => setFeedPreview(items ?? [])).catch(() => undefined);
+    }
+  }, [screen, feedPreview.length]);
 
   const stepProgress = screen === 'analyze' ? Math.min(90, Math.round(elapsedSec * 2.5)) : 0;
 
@@ -571,6 +583,47 @@ export default function App() {
     </AppShell>
   );
 
+  // renderFeedPreview — горизонтальная полоса реальных находок под результатом.
+  // Главный вход в ленту: контент видно сразу. Тап по карточке или «Все»
+  // открывает полноэкранную ленту. Не показываем внутри самой ленты (fromFeed)
+  // и пока превью не загрузилось.
+  const renderFeedPreview = () => {
+    if (fromFeed || feedPreview.length === 0) return null;
+    return (
+      <section className="feed-preview">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Лента находок</p>
+            <h3>🔥 Сейчас находят</h3>
+          </div>
+          <button className="feed-preview-all" type="button" onClick={openDiscovery}>
+            Все →
+          </button>
+        </div>
+        <div className="feed-preview-row">
+          {feedPreview.map((item) => {
+            const r = item.result as import('./types').ApiVisionResult | null;
+            const brand = r?.brand && r.brand !== 'unknown' ? r.brand : 'Бренд';
+            const imgSrc = item.image_url
+              && !item.image_url.startsWith('local://')
+              && !item.image_url.includes('minio:')
+              ? item.image_url : '';
+            return (
+              <button key={item.id} className="feed-preview-card" type="button" onClick={openDiscovery}>
+                <div className="feed-preview-img-shell">
+                  {imgSrc
+                    ? <img src={imgSrc} alt={brand} className="feed-preview-img" loading="lazy" onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = 'hidden'; }} />
+                    : <div className="feed-preview-ph">SF</div>}
+                </div>
+                <span className="feed-preview-brand">{brand}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    );
+  };
+
   const renderResult = () => (
     <AppShell title="Streetwear Finder" subtitle="Совпадение найдено" onBack={() => fromFeed ? setScreen('discovery') : fromHistory ? setScreen('history') : resetFlow()}>
       <ResultHero
@@ -683,16 +736,7 @@ export default function App() {
         </Accordion>
       )}
 
-      {!fromFeed && (
-        <button type="button" className="discovery-cta" onClick={openDiscovery}>
-          <div className="discovery-cta-copy">
-            <p className="eyebrow">Лента находок</p>
-            <h3>👀 Смотри, что находят другие</h3>
-            <p>Бренды, луки и вещи, которые распознают прямо сейчас</p>
-          </div>
-          <span className="discovery-cta-arrow">→</span>
-        </button>
-      )}
+      {renderFeedPreview()}
 
       <div className="actions-stack">
         <button className="primary-button" type="button" onClick={resetFlow}>
@@ -931,6 +975,8 @@ export default function App() {
           </div>
         </Accordion>
       )}
+
+      {renderFeedPreview()}
 
       <div className="actions-stack">
         <button className="primary-button" type="button" onClick={resetFlow}>
