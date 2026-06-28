@@ -1642,37 +1642,51 @@ button {
 }
 .feed-preview-row {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   overflow-x: auto;
   scrollbar-width: none;
   margin: 0 -18px;
-  padding: 2px 18px;
+  padding: 4px 18px 8px;
   scroll-snap-type: x proximity;
 }
 .feed-preview-row::-webkit-scrollbar { display: none; }
 .feed-preview-card {
   flex: 0 0 auto;
-  width: 104px;
+  width: 130px;
   background: none;
   border: none;
   padding: 0;
   cursor: pointer;
   scroll-snap-align: start;
 }
+/* Постерная карточка: фото-портрет с оверлеем бренда/цены и мягкой тенью */
 .feed-preview-img-shell {
-  width: 104px;
-  height: 132px;
-  border-radius: var(--radius-sm);
+  position: relative;
+  width: 130px;
+  height: 172px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--surface-strong);
-  border: 1px solid var(--border-strong);
-  transition: border-color 0.15s;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  transition: transform 0.12s;
 }
-.feed-preview-card:active .feed-preview-img-shell { border-color: var(--accent); }
+.feed-preview-card:active .feed-preview-img-shell { transform: scale(0.97); }
+/* Размытая копия фото на фоне — заполняет поля у фоток разной формы */
+.feed-preview-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-size: cover;
+  background-position: center;
+  filter: blur(16px) brightness(0.55);
+  transform: scale(1.25);
+}
 .feed-preview-img {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
 .feed-preview-ph {
@@ -1682,18 +1696,47 @@ button {
   align-items: center;
   justify-content: center;
   font-weight: 800;
-  font-size: 16px;
+  font-size: 30px;
   color: var(--accent);
 }
+.feed-preview-like {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  right: 8px;
+  padding: 3px 7px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+  border-radius: 999px;
+}
+.feed-preview-info {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 22px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.85));
+}
 .feed-preview-brand {
-  display: block;
-  margin-top: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+.feed-preview-price {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
 }
 
 /* ── Полноэкранная вертикальная лента (scroll-snap, "как в коротких видео") ── */

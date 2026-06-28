@@ -604,6 +604,7 @@ export default function App() {
           {feedPreview.map((item) => {
             const r = item.result as import('./types').ApiVisionResult | null;
             const brand = r?.brand && r.brand !== 'unknown' ? r.brand : 'Бренд';
+            const price = r?.price_dupe_rub || r?.price_original_rub || '';
             const imgSrc = item.image_url
               && !item.image_url.startsWith('local://')
               && !item.image_url.includes('minio:')
@@ -611,11 +612,20 @@ export default function App() {
             return (
               <button key={item.id} className="feed-preview-card" type="button" onClick={openDiscovery}>
                 <div className="feed-preview-img-shell">
+                  {imgSrc && (
+                    <div className="feed-preview-bg" style={{ backgroundImage: `url(${imgSrc})` }} />
+                  )}
                   {imgSrc
                     ? <img src={imgSrc} alt={brand} className="feed-preview-img" loading="lazy" onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = 'hidden'; }} />
-                    : <div className="feed-preview-ph">SF</div>}
+                    : <div className="feed-preview-ph">{brand.slice(0, 2).toUpperCase()}</div>}
+                  {item.like_count > 0 && (
+                    <span className="feed-preview-like">❤️ {item.like_count}</span>
+                  )}
+                  <div className="feed-preview-info">
+                    <span className="feed-preview-brand">{brand}</span>
+                    {price && <span className="feed-preview-price">≈ {price} ₽</span>}
+                  </div>
                 </div>
-                <span className="feed-preview-brand">{brand}</span>
               </button>
             );
           })}
@@ -661,6 +671,8 @@ export default function App() {
           </div>
         </section>
       )}
+
+      {renderFeedPreview()}
 
       {activeResult.originalStores.length > 0 && (
         <section className="stores-section">
@@ -735,8 +747,6 @@ export default function App() {
           </div>
         </Accordion>
       )}
-
-      {renderFeedPreview()}
 
       <div className="actions-stack">
         <button className="primary-button" type="button" onClick={resetFlow}>
@@ -937,6 +947,8 @@ export default function App() {
         </section>
       )}
 
+      {renderFeedPreview()}
+
       {activeResult.styleQueriesRU.length > 0 && (
         <section className="search-queries-section">
           <div className="section-heading">
@@ -975,8 +987,6 @@ export default function App() {
           </div>
         </Accordion>
       )}
-
-      {renderFeedPreview()}
 
       <div className="actions-stack">
         <button className="primary-button" type="button" onClick={resetFlow}>
