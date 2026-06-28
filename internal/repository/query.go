@@ -177,12 +177,29 @@ func (r *QueryRepository) ListFeed(ctx context.Context, viewerID int64, limit, o
 }
 
 // Like ставит лайк находке. Идемпотентно: повторный лайк не плодит дублей.
-func (r *QueryRepository) Like(ctx context.Context, queryID, userID int64) error {
-	_, err := r.db.Exec(ctx, `
+// Возвращает true, только если лайк действительно добавился (а не был уже) —
+// по этому флагу решаем, слать ли автору уведомление.
+func (r *QueryRepository) Like(ctx context.Context, queryID, userID int64) (bool, error) {
+	tag, err := r.db.Exec(ctx, `
 		INSERT INTO feed_likes (query_id, user_id) VALUES ($1, $2)
 		ON CONFLICT (query_id, user_id) DO NOTHING
 	`, queryID, userID)
-	return err
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
+// AuthorForNotify возвращает данные автора находки для уведомления о лайке:
+// telegram_id (куда слать), внутренний user_id (чтобы не слать на свой же лайк)
+// и бренд (для текста уведомления).
+func (r *QueryRepository) AuthorForNotify(ctx context.Context, queryID int64) (telegramID, userID int64, brand string, err error) {
+	err = r.db.QueryRow(ctx, `
+		SELECT u.telegram_id, q.user_id, COALESCE(q.result->>'brand', '')
+		FROM queries q JOIN users u ON u.id = q.user_id
+		WHERE q.id = $1
+	`, queryID).Scan(&telegramID, &userID, &brand)
+	return
 }
 
 // Unlike убирает лайк.

@@ -1,9 +1,11 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/streetfinder/app/internal/middleware"
@@ -16,10 +18,11 @@ import (
 // mapApiQueryToResult и экран результата без изменений.
 type FeedHandler struct {
 	queries *repository.QueryRepository
+	bot     *BotHandler // для уведомлений автору о лайке (может быть nil в тестах)
 }
 
-func NewFeedHandler(queries *repository.QueryRepository) *FeedHandler {
-	return &FeedHandler{queries: queries}
+func NewFeedHandler(queries *repository.QueryRepository, bot *BotHandler) *FeedHandler {
+	return &FeedHandler{queries: queries, bot: bot}
 }
 
 func (h *FeedHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -56,11 +59,29 @@ func (h *FeedHandler) Like(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	if err := h.queries.Like(r.Context(), id, userID); err != nil {
+	inserted, err := h.queries.Like(r.Context(), id, userID)
+	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+
+	// Уведомляем автора только о новом лайке (не о повторном) и не о своём же.
+	// В фоне, чтобы не задерживать ответ.
+	if inserted && h.bot != nil {
+		go h.notifyAuthorOfLike(id, userID)
+	}
+}
+
+func (h *FeedHandler) notifyAuthorOfLike(queryID, likerUserID int64) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	tgID, authorID, brand, err := h.queries.AuthorForNotify(ctx, queryID)
+	if err != nil || tgID == 0 || authorID == likerUserID {
+		return
+	}
+	h.bot.NotifyLike(tgID, brand)
 }
 
 func (h *FeedHandler) Unlike(w http.ResponseWriter, r *http.Request) {

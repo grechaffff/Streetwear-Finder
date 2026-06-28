@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"html"
 	"log"
 	"net/http"
 	"strings"
@@ -92,6 +93,21 @@ func (h *BotHandler) NotifyStartup() {
 		return
 	}
 	h.sendMessage(h.ownerID, "🟢 <b>Streetwear Finder запущен</b>\nСервер поднялся и принимает запросы.")
+}
+
+// NotifyLike уведомляет автора находки, что её лайкнули в ленте. Главная петля
+// возврата: тёплый персональный повод снова открыть приложение. Сообщение идёт
+// с кнопкой открытия ленты (переиспользуем sendBroadcast).
+func (h *BotHandler) NotifyLike(telegramID int64, brand string) {
+	if telegramID == 0 {
+		return
+	}
+	subject := "твою находку"
+	if b := strings.TrimSpace(brand); b != "" && !strings.EqualFold(b, "unknown") {
+		subject = "твою находку <b>" + html.EscapeString(b) + "</b>"
+	}
+	text := "❤️ Кто-то лайкнул " + subject + " в ленте!\nЗагляни, что ещё находят 👀"
+	h.sendBroadcast(telegramID, text)
 }
 
 // NotifyShutdown отправляет владельцу алерт об остановке сервера.
