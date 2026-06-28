@@ -1625,11 +1625,18 @@ button {
   flex-shrink: 0;
 }
 
-/* Полоса «Сейчас находят» под результатом — горизонтальный скролл миниатюр */
+/* Полоса «Сейчас находят» под результатом — в такой же карточке, как блоки
+   магазинов, чтобы не выбиваться из макета. Ряд миниатюр скроллится вбок. */
 .feed-preview {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
+  background: rgba(18, 20, 24, 0.82);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xl);
+  padding: 20px;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
 }
 .feed-preview-all {
   background: none;
@@ -1645,48 +1652,40 @@ button {
   gap: 12px;
   overflow-x: auto;
   scrollbar-width: none;
-  margin: 0 -18px;
-  padding: 4px 18px 8px;
+  /* Отрицательные поля компенсируют padding карточки (20px): ряд доходит до
+     краёв карточки, и следующая миниатюра «выглядывает» — намёк, что можно
+     листать вбок. */
+  margin: 0 -20px;
+  padding: 2px 20px 4px;
   scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
 }
 .feed-preview-row::-webkit-scrollbar { display: none; }
 .feed-preview-card {
   flex: 0 0 auto;
-  width: 130px;
+  width: 110px;
   background: none;
   border: none;
   padding: 0;
   cursor: pointer;
   scroll-snap-align: start;
 }
-/* Постерная карточка: фото-портрет с оверлеем бренда/цены и мягкой тенью */
+/* Компактная карточка: фото cover с оверлеем бренда/цены и мягкой тенью */
 .feed-preview-img-shell {
   position: relative;
-  width: 130px;
-  height: 172px;
+  width: 110px;
+  height: 140px;
   border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--surface-strong);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
   transition: transform 0.12s;
 }
 .feed-preview-card:active .feed-preview-img-shell { transform: scale(0.97); }
-/* Размытая копия фото на фоне — заполняет поля у фоток разной формы */
-.feed-preview-bg {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  background-size: cover;
-  background-position: center;
-  filter: blur(16px) brightness(0.55);
-  transform: scale(1.25);
-}
 .feed-preview-img {
-  position: relative;
-  z-index: 1;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
   display: block;
 }
 .feed-preview-ph {
@@ -1696,7 +1695,7 @@ button {
   align-items: center;
   justify-content: center;
   font-weight: 800;
-  font-size: 30px;
+  font-size: 26px;
   color: var(--accent);
 }
 .feed-preview-like {
@@ -1718,14 +1717,14 @@ button {
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 22px 10px 10px;
+  padding: 16px 8px 8px;
   display: flex;
   flex-direction: column;
   gap: 1px;
   background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.85));
 }
 .feed-preview-brand {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   color: #fff;
   white-space: nowrap;
@@ -1734,7 +1733,7 @@ button {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }
 .feed-preview-price {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
   color: var(--accent);
 }

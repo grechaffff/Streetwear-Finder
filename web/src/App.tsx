@@ -612,9 +612,6 @@ export default function App() {
             return (
               <button key={item.id} className="feed-preview-card" type="button" onClick={openDiscovery}>
                 <div className="feed-preview-img-shell">
-                  {imgSrc && (
-                    <div className="feed-preview-bg" style={{ backgroundImage: `url(${imgSrc})` }} />
-                  )}
                   {imgSrc
                     ? <img src={imgSrc} alt={brand} className="feed-preview-img" loading="lazy" onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = 'hidden'; }} />
                     : <div className="feed-preview-ph">{brand.slice(0, 2).toUpperCase()}</div>}
