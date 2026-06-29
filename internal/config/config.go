@@ -40,10 +40,11 @@ type S3Config struct {
 }
 
 type TelegramConfig struct {
-	BotToken   string
-	AppURL     string
-	WebhookURL string
-	OwnerID    int64
+	BotToken      string
+	AppURL        string
+	WebhookURL    string
+	WebhookSecret string
+	OwnerID       int64
 }
 
 type ClaudeConfig struct {
@@ -76,10 +77,11 @@ func Load() (*Config, error) {
 			PublicURL: getEnv("S3_PUBLIC_URL", ""),
 		},
 		Telegram: TelegramConfig{
-			BotToken:   getEnv("TELEGRAM_BOT_TOKEN", ""),
-			AppURL:     getEnv("TELEGRAM_APP_URL", ""),
-			WebhookURL: getEnv("TELEGRAM_WEBHOOK_URL", ""),
-			OwnerID:    parseInt64(getEnv("TELEGRAM_OWNER_ID", "0")),
+			BotToken:      getEnv("TELEGRAM_BOT_TOKEN", ""),
+			AppURL:        getEnv("TELEGRAM_APP_URL", ""),
+			WebhookURL:    getEnv("TELEGRAM_WEBHOOK_URL", ""),
+			WebhookSecret: getEnv("TELEGRAM_WEBHOOK_SECRET", ""),
+			OwnerID:       parseInt64(getEnv("TELEGRAM_OWNER_ID", "0")),
 		},
 		Claude: ClaudeConfig{
 			APIKey: getEnv("CLAUDE_API_KEY", ""),

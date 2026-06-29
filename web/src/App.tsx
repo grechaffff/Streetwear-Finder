@@ -276,6 +276,7 @@ export default function App() {
       });
 
       if (query.status === 'failed') {
+        void refreshBalance(); // слот вернулся на бэке — обновим счётчик
         setErrorMsg('Сервер не смог обработать изображение');
         setScreen('error');
         return;
@@ -295,6 +296,7 @@ export default function App() {
         setScreen('buy');
         return;
       }
+      void refreshBalance();
       setErrorMsg(err instanceof Error ? err.message : 'Неизвестная ошибка');
       setScreen('error');
     } finally {
@@ -393,9 +395,13 @@ export default function App() {
         tg.openInvoice(invoice_link, (status) => {
           if (status === 'paid') {
             hapticSuccess();
-            showToast('Оплата прошла — распознавания начислены');
-            void refreshBalance();
+            showToast('Оплата прошла — начисляем распознавания');
             setScreen('home');
+            // Крединг идёт асинхронно через webhook — опросим баланс несколько
+            // раз, чтобы поймать момент начисления.
+            void refreshBalance();
+            setTimeout(() => void refreshBalance(), 1500);
+            setTimeout(() => void refreshBalance(), 4000);
           }
         });
       } else {

@@ -38,10 +38,11 @@ func packByID(id string) (Pack, bool) {
 type BillingHandler struct {
 	botToken string
 	meter    *service.MeterService
+	secure   bool // продажа разрешена только при защищённом webhook (есть секрет)
 }
 
-func NewBillingHandler(botToken string, meter *service.MeterService) *BillingHandler {
-	return &BillingHandler{botToken: botToken, meter: meter}
+func NewBillingHandler(botToken string, secure bool, meter *service.MeterService) *BillingHandler {
+	return &BillingHandler{botToken: botToken, meter: meter, secure: secure}
 }
 
 // Balance — сколько бесплатных распознаваний осталось сегодня, лимит, кредиты и
@@ -65,6 +66,13 @@ func (h *BillingHandler) Balance(w http.ResponseWriter, r *http.Request) {
 // CreateInvoice создаёт ссылку на оплату пака звёздами и отдаёт её фронту,
 // который открывает нативное окно через Telegram.WebApp.openInvoice.
 func (h *BillingHandler) CreateInvoice(w http.ResponseWriter, r *http.Request) {
+	// Не продаём, если webhook не защищён секретом — иначе мы не сможем
+	// безопасно начислить кредиты после оплаты (поддельные платёжные апдейты).
+	if !h.secure {
+		http.Error(w, "billing temporarily unavailable", http.StatusServiceUnavailable)
+		return
+	}
+
 	userID, _ := middleware.GetUserID(r)
 
 	var req struct {
@@ -99,7 +107,9 @@ func createStarInvoiceLink(botToken string, userID int64, pack Pack) (string, er
 		"title":       pack.Title,
 		"description": "Пакет распознаваний брендов в Streetwear Finder",
 		"payload":     payload,
-		"currency":    "XTR",
+		// Для оплаты звёздами provider_token должен быть пустой строкой.
+		"provider_token": "",
+		"currency":       "XTR",
 		"prices": []map[string]any{
 			{"label": pack.Title, "amount": pack.Stars},
 		},

@@ -89,11 +89,15 @@ func main() {
 	// Handlers
 	authHandler := handler.NewAuthHandler(userRepo, rdb, cfg.Telegram.BotToken, jwtSecret, cfg.Server.DailyQueryLimit)
 	imageHandler := handler.NewImageHandler(queryRepo, userRepo, visionSvc, s3Client, eventHub, meter)
-	billingHandler := handler.NewBillingHandler(cfg.Telegram.BotToken, meter)
+	billingHandler := handler.NewBillingHandler(cfg.Telegram.BotToken, cfg.Telegram.WebhookSecret != "", meter)
 	historyHandler := handler.NewHistoryHandler(queryRepo)
 	feedbackHandler := handler.NewFeedbackHandler(feedbackRepo, metricsRepo)
 	metricsHandler := handler.NewMetricsHandler(metricsRepo)
-	botHandler := handler.NewBotHandler(cfg.Telegram.BotToken, cfg.Telegram.AppURL, cfg.Telegram.OwnerID, statsRepo, userRepo)
+	if cfg.Telegram.WebhookSecret == "" {
+		log.Println("WARNING: TELEGRAM_WEBHOOK_SECRET не задан — webhook бота не защищён, " +
+			"возможны поддельные платёжные апдейты. Задайте секрет для продакшена.")
+	}
+	botHandler := handler.NewBotHandler(cfg.Telegram.BotToken, cfg.Telegram.AppURL, cfg.Telegram.WebhookSecret, cfg.Telegram.OwnerID, statsRepo, userRepo)
 	feedHandler := handler.NewFeedHandler(queryRepo, botHandler)
 
 	// Router

@@ -17,12 +17,13 @@ import (
 )
 
 type BotHandler struct {
-	botToken  string
-	appURL    string
-	ownerID   int64
-	stats     *repository.StatsRepository
-	users     *repository.UserRepository
-	startTime time.Time
+	botToken      string
+	appURL        string
+	ownerID       int64
+	webhookSecret string
+	stats         *repository.StatsRepository
+	users         *repository.UserRepository
+	startTime     time.Time
 
 	// pendingMsg — черновик рассылки, ожидающий подтверждения через
 	// /broadcast_send. Двухшаговая отправка защищает от случайного блата по
@@ -31,14 +32,15 @@ type BotHandler struct {
 	pendingMsg string
 }
 
-func NewBotHandler(botToken, appURL string, ownerID int64, stats *repository.StatsRepository, users *repository.UserRepository) *BotHandler {
+func NewBotHandler(botToken, appURL, webhookSecret string, ownerID int64, stats *repository.StatsRepository, users *repository.UserRepository) *BotHandler {
 	return &BotHandler{
-		botToken:  botToken,
-		appURL:    appURL,
-		ownerID:   ownerID,
-		stats:     stats,
-		users:     users,
-		startTime: time.Now(),
+		botToken:      botToken,
+		appURL:        appURL,
+		ownerID:       ownerID,
+		webhookSecret: webhookSecret,
+		stats:         stats,
+		users:         users,
+		startTime:     time.Now(),
 	}
 }
 
@@ -67,10 +69,17 @@ func (h *BotHandler) SetCommands() error {
 	return nil
 }
 
-// SetWebhook регистрирует webhook в Telegram при старте сервера.
+// SetWebhook регистрирует webhook в Telegram при старте сервера. Если задан
+// webhookSecret — Telegram будет слать его в заголовке X-Telegram-Bot-Api-
+// Secret-Token, и мы проверяем его в Webhook (защита от поддельных апдейтов,
+// в т.ч. фейковых successful_payment).
 func (h *BotHandler) SetWebhook(webhookURL string) error {
 	url := fmt.Sprintf("https://api.telegram.org/bot%s/setWebhook", h.botToken)
-	body, _ := json.Marshal(map[string]string{"url": webhookURL})
+	payload := map[string]string{"url": webhookURL}
+	if h.webhookSecret != "" {
+		payload["secret_token"] = h.webhookSecret
+	}
+	body, _ := json.Marshal(payload)
 	resp, err := http.Post(url, "application/json", bytes.NewReader(body))
 	if err != nil {
 		return err
@@ -148,6 +157,17 @@ type tgUpdate struct {
 }
 
 func (h *BotHandler) Webhook(w http.ResponseWriter, r *http.Request) {
+	// Проверка секрета: отсекаем поддельные апдейты (например фейковый
+	// successful_payment ради бесплатных кредитов). Если секрет не задан —
+	// пропускаем (но крединг тогда отключён, см. handleSuccessfulPayment).
+	if h.webhookSecret != "" && r.Header.Get("X-Telegram-Bot-Api-Secret-Token") != h.webhookSecret {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+
+	// Ограничиваем размер тела — публичный роут, защита от раздувания памяти.
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+
 	var upd tgUpdate
 	if err := json.NewDecoder(r.Body).Decode(&upd); err != nil {
 		w.WriteHeader(http.StatusBadRequest)
@@ -168,11 +188,16 @@ func (h *BotHandler) Webhook(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if upd.Message.SuccessfulPayment != nil {
-		h.handleSuccessfulPayment(
+		if err := h.handleSuccessfulPayment(
 			upd.Message.Chat.ID,
 			upd.Message.SuccessfulPayment.InvoicePayload,
 			upd.Message.SuccessfulPayment.TelegramPaymentChargeID,
-		)
+		); err != nil {
+			// Транзиентная ошибка начисления — отдаём не-2xx, чтобы Telegram
+			// повторил апдейт (CreditPurchase идемпотентен по charge_id).
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
 		w.WriteHeader(http.StatusOK)
 		return
 	}
@@ -314,7 +339,7 @@ func (h *BotHandler) sendWelcome(chatID int64) {
 		"text": "👕 <b>Streetwear Finder</b>\n\n" +
 			"Сфотографируй вещь — узнай бренд за 20 секунд.\n" +
 			"Находим похожие модели на Grailed, StockX, GOAT и других маркетплейсах.\n\n" +
-			"<i>15 бесплатных запросов в день.</i>",
+			"<i>5 бесплатных распознаваний в день.</i>",
 		"reply_markup": map[string]any{
 			"inline_keyboard": [][]map[string]any{
 				{
@@ -474,21 +499,30 @@ func (h *BotHandler) answerPreCheckout(queryID string) {
 // handleSuccessfulPayment начисляет кредиты после оплаты звёздами. payload —
 // "<userID>:<packID>". Идемпотентность по charge_id (см. CreditPurchase):
 // повторный апдатей не начислит дважды.
-func (h *BotHandler) handleSuccessfulPayment(chatID int64, payload, chargeID string) {
+// handleSuccessfulPayment начисляет кредиты. Возвращает ошибку только для
+// транзиентных сбоев (БД) — тогда webhook отдаёт 500 и Telegram повторит апдейт.
+// Невалидный payload — возврат nil (повтор не поможет, просто ack).
+func (h *BotHandler) handleSuccessfulPayment(chatID int64, payload, chargeID string) error {
+	// Без секрета webhook подделываем — не доверяем платёжным апдейтам и не
+	// начисляем (продажа инвойсов тоже отключена, см. BillingHandler).
+	if h.webhookSecret == "" {
+		log.Printf("payment ignored: TELEGRAM_WEBHOOK_SECRET not configured")
+		return nil
+	}
 	parts := strings.SplitN(payload, ":", 2)
 	if len(parts) != 2 {
 		log.Printf("payment: bad payload %q", payload)
-		return
+		return nil
 	}
 	userID, err := strconv.ParseInt(parts[0], 10, 64)
 	if err != nil {
 		log.Printf("payment: bad user id in payload %q", payload)
-		return
+		return nil
 	}
 	pack, ok := packByID(parts[1])
 	if !ok {
 		log.Printf("payment: unknown pack in payload %q", payload)
-		return
+		return nil
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -496,7 +530,7 @@ func (h *BotHandler) handleSuccessfulPayment(chatID int64, payload, chargeID str
 	credited, err := h.users.CreditPurchase(ctx, userID, pack.ID, pack.Credits, pack.Stars, chargeID)
 	if err != nil {
 		log.Printf("payment: credit user %d: %v", userID, err)
-		return
+		return err // транзиентно → 500 → Telegram повторит (идемпотентно)
 	}
 	if credited {
 		h.sendMessage(chatID, fmt.Sprintf(
@@ -504,6 +538,7 @@ func (h *BotHandler) handleSuccessfulPayment(chatID int64, payload, chargeID str
 			pack.Credits,
 		))
 	}
+	return nil
 }
 
 func (h *BotHandler) sendMessage(chatID int64, text string) {

@@ -33,8 +33,17 @@ func NewMeterService(rdb *redis.Client, users *repository.UserRepository, freeLi
 	return &MeterService{rdb: rdb, users: users, freeLimit: freeLimit}
 }
 
+// maxRefundsPerDay ограничивает число возвратов слота за промах в сутки. Без
+// этого можно было бы бесконечно гонять дорогой Vision «мусорными» фото (каждый
+// промах возвращает слот). Честному юзеру 10 промахов в день с запасом хватает.
+const maxRefundsPerDay = 10
+
 func dayKey(userID int64) string {
 	return fmt.Sprintf("ratelimit:%d:%s", userID, time.Now().Format("2006-01-02"))
+}
+
+func refundKey(userID int64) string {
+	return fmt.Sprintf("refunds:%d:%s", userID, time.Now().Format("2006-01-02"))
 }
 
 // Reserve пытается зарезервировать слот: сначала бесплатный дневной, затем
@@ -73,7 +82,24 @@ func (m *MeterService) Reserve(ctx context.Context, userID int64) (ReserveKind, 
 
 // Refund возвращает слот, зарезервированный Reserve, — вызывается когда Vision
 // не распознал бренд (failed / низкая уверенность), чтобы не списывать за промах.
+// Не более maxRefundsPerDay возвратов в сутки на юзера — защита от спама
+// «промахами» ради бесплатного Vision; сверх лимита слот списывается как обычно.
 func (m *MeterService) Refund(ctx context.Context, userID int64, kind ReserveKind) {
+	if kind != KindFree && kind != KindPaid {
+		return
+	}
+
+	rkey := refundKey(userID)
+	rc, err := m.rdb.Incr(ctx, rkey).Result()
+	if err == nil {
+		if rc == 1 {
+			m.rdb.Expire(ctx, rkey, 25*time.Hour)
+		}
+		if rc > int64(maxRefundsPerDay) {
+			return // лимит возвратов исчерпан — не возвращаем
+		}
+	}
+
 	switch kind {
 	case KindFree:
 		m.rdb.Decr(ctx, dayKey(userID))
@@ -93,6 +119,9 @@ func (m *MeterService) Balance(ctx context.Context, userID int64) (freeRemaining
 		return 0, 0, credits, nil
 	}
 	used, _ := m.rdb.Get(ctx, dayKey(userID)).Int()
+	if used < 0 {
+		used = 0 // защита от ухода счётчика в минус (возврат на стыке суток)
+	}
 	freeRemaining = m.freeLimit - used
 	if freeRemaining < 0 {
 		freeRemaining = 0
