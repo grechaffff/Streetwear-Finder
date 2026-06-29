@@ -80,12 +80,14 @@ func (m *MeterService) Reserve(ctx context.Context, userID int64) (ReserveKind, 
 	return "", false, nil
 }
 
-// Refund возвращает слот, зарезервированный Reserve, — вызывается когда Vision
-// не распознал бренд (failed / низкая уверенность), чтобы не списывать за промах.
-// Не более maxRefundsPerDay возвратов в сутки на юзера — защита от спама
-// «промахами» ради бесплатного Vision; сверх лимита слот списывается как обычно.
+// Refund — возврат за «промах» распознавания (низкая уверенность / unknown).
+// Возвращаем ТОЛЬКО платный кредит: бесплатный дневной слот тратится за любую
+// попытку, успешную или нет (5 бесплатных попыток в день — таков дизайн).
+// «Не списывать за промах» действует только на купленные звёздами кредиты.
+// Не более maxRefundsPerDay возвратов в сутки — анти-абуз спама промахами на
+// одном кредите; сверх лимита кредит списывается как обычно.
 func (m *MeterService) Refund(ctx context.Context, userID int64, kind ReserveKind) {
-	if kind != KindFree && kind != KindPaid {
+	if kind != KindPaid {
 		return
 	}
 
@@ -96,10 +98,17 @@ func (m *MeterService) Refund(ctx context.Context, userID int64, kind ReserveKin
 			m.rdb.Expire(ctx, rkey, 25*time.Hour)
 		}
 		if rc > int64(maxRefundsPerDay) {
-			return // лимит возвратов исчерпан — не возвращаем
+			return // лимит возвратов исчерпан — кредит не возвращаем
 		}
 	}
 
+	_ = m.users.AddCredits(ctx, userID, 1)
+}
+
+// RefundSystem — возврат при СИСТЕМНОМ сбое (Vision/БД упали, не вина юзера).
+// Здесь возвращаем что зарезервировали, включая бесплатный слот: за наш сбой
+// списывать попытку нечестно. Без учёта лимита возвратов.
+func (m *MeterService) RefundSystem(ctx context.Context, userID int64, kind ReserveKind) {
 	switch kind {
 	case KindFree:
 		m.rdb.Decr(ctx, dayKey(userID))

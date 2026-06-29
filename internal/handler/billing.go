@@ -103,13 +103,13 @@ func (h *BillingHandler) CreateInvoice(w http.ResponseWriter, r *http.Request) {
 // "<userID>:<packID>" — по нему начисляем кредиты в webhook после оплаты.
 func createStarInvoiceLink(botToken string, userID int64, pack Pack) (string, error) {
 	payload := fmt.Sprintf("%d:%s", userID, pack.ID)
+	// Для оплаты звёздами (XTR) provider_token НЕ передаётся вовсе — пустая
+	// строка вызывает PROVIDER_ACCOUNT_INVALID на чекауте.
 	body, _ := json.Marshal(map[string]any{
 		"title":       pack.Title,
 		"description": "Пакет распознаваний брендов в Streetwear Finder",
 		"payload":     payload,
-		// Для оплаты звёздами provider_token должен быть пустой строкой.
-		"provider_token": "",
-		"currency":       "XTR",
+		"currency":    "XTR",
 		"prices": []map[string]any{
 			{"label": pack.Title, "amount": pack.Stars},
 		},

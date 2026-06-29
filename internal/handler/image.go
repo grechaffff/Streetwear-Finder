@@ -77,7 +77,7 @@ func (h *ImageHandler) Analyze(w http.ResponseWriter, r *http.Request) {
 	// 3. Создаём запись со статусом processing
 	q, err := h.queries.Create(r.Context(), userID, "pending")
 	if err != nil {
-		h.meter.Refund(r.Context(), userID, meterKind) // не запустили Vision — вернём слот
+		h.meter.RefundSystem(r.Context(), userID, meterKind) // Vision не запускали — вернём всё
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
@@ -127,19 +127,27 @@ func (h *ImageHandler) runVision(queryID, userID int64, img *service.ProcessedIm
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	// refundSlot возвращает зарезервированный слот (free-счётчик или кредит),
-	// когда бренд не распознан — за промах юзера не списываем.
-	refundSlot := func() {
+	// refundMiss — возврат за «промах» распознавания (низкая уверенность):
+	// возвращается только платный кредит, бесплатный слот тратится в любом случае.
+	refundMiss := func() {
 		rctx, rcancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer rcancel()
 		h.meter.Refund(rctx, userID, meterKind)
+	}
+
+	// refundSystem — возврат при системном сбое (Vision/БД упали): возвращаем
+	// и бесплатный слот тоже, за наш сбой попытку не списываем.
+	refundSystem := func() {
+		rctx, rcancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer rcancel()
+		h.meter.RefundSystem(rctx, userID, meterKind)
 	}
 
 	// markFailed — отдельный короткий ctx для записи статуса в БД на случай
 	// когда основной ctx уже expired (Vision таймаутнул). Иначе SetFailed
 	// тоже отвалится и query останется в processing навсегда.
 	markFailed := func() {
-		refundSlot()
+		refundSystem()
 		h.publish(queryID, service.StreamEvent{Phase: "failed"})
 		dbCtx, dbCancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer dbCancel()
@@ -237,14 +245,14 @@ func (h *ImageHandler) runVision(queryID, userID int64, img *service.ProcessedIm
 		return
 	}
 
-	// Бренд не определён уверенно (низкая уверенность / unknown) — это «промах»,
-	// слот возвращаем. Результат всё равно сохранён и показан (low-confidence
-	// экран со стилем и аналогами), просто за него не списываем.
+	// Бренд не определён уверенно (низкая уверенность / unknown) — это «промах».
+	// Возвращаем только платный кредит (бесплатная попытка тратится в любом
+	// случае). Результат всё равно сохранён и показан (low-confidence экран).
 	brand := strings.TrimSpace(strings.ToLower(result.Brand))
 	recognized := result.ConfidenceScore >= 50 &&
 		brand != "" && brand != "unknown" && brand != "неизвестный бренд"
 	if !recognized {
-		refundSlot()
+		refundMiss()
 	}
 
 	if err := h.users.IncrementQueryCount(dbCtx, userID); err != nil {
