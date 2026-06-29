@@ -1,5 +1,6 @@
 import type {
   ApiAuthResponse,
+  ApiBalance,
   ApiFeedItem,
   ApiQuery,
   ApiSimilarItem,
@@ -152,6 +153,24 @@ export function streamQueryResult(
       pollQueryResult(id).then(resolve).catch(reject);
     };
   });
+}
+
+// ─── Биллинг ───────────────────────────────────────────────────────────
+
+export async function getBalance(): Promise<ApiBalance> {
+  const res = await fetch(`${BASE}/billing/balance`, { headers: authHeaders() });
+  await throwIfNotOk(res);
+  return res.json();
+}
+
+export async function createInvoice(packId: string): Promise<{ invoice_link: string }> {
+  const res = await fetch(`${BASE}/billing/invoice`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ pack_id: packId }),
+  });
+  await throwIfNotOk(res);
+  return res.json();
 }
 
 export async function getHistory(): Promise<ApiQuery[]> {

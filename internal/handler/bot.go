@@ -8,6 +8,7 @@ import (
 	"html"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -130,7 +131,20 @@ type tgUpdate struct {
 			ID int64 `json:"id"`
 		} `json:"chat"`
 		Text string `json:"text"`
+		// SuccessfulPayment приходит после оплаты звёздами.
+		SuccessfulPayment *struct {
+			Currency                string `json:"currency"`
+			TotalAmount             int    `json:"total_amount"`
+			InvoicePayload          string `json:"invoice_payload"`
+			TelegramPaymentChargeID string `json:"telegram_payment_charge_id"`
+		} `json:"successful_payment"`
 	} `json:"message"`
+	// PreCheckoutQuery — Telegram спрашивает подтверждение перед списанием
+	// звёзд; нужно ответить ok в течение 10 секунд, иначе платёж отменится.
+	PreCheckoutQuery *struct {
+		ID             string `json:"id"`
+		InvoicePayload string `json:"invoice_payload"`
+	} `json:"pre_checkout_query"`
 }
 
 func (h *BotHandler) Webhook(w http.ResponseWriter, r *http.Request) {
@@ -140,7 +154,25 @@ func (h *BotHandler) Webhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Платёжный поток звёзд: сначала pre_checkout (подтверждаем), затем
+	// successful_payment в обычном сообщении (начисляем кредиты).
+	if upd.PreCheckoutQuery != nil {
+		h.answerPreCheckout(upd.PreCheckoutQuery.ID)
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
 	if upd.Message == nil {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
+	if upd.Message.SuccessfulPayment != nil {
+		h.handleSuccessfulPayment(
+			upd.Message.Chat.ID,
+			upd.Message.SuccessfulPayment.InvoicePayload,
+			upd.Message.SuccessfulPayment.TelegramPaymentChargeID,
+		)
 		w.WriteHeader(http.StatusOK)
 		return
 	}
@@ -421,6 +453,57 @@ func (h *BotHandler) sendBroadcast(chatID int64, text string) bool {
 	}
 
 	return resp.StatusCode == http.StatusOK
+}
+
+// answerPreCheckout подтверждает Telegram, что заказ валиден и можно списывать
+// звёзды. Для цифровых паков всегда ok — товар выдаём сразу после оплаты.
+func (h *BotHandler) answerPreCheckout(queryID string) {
+	url := fmt.Sprintf("https://api.telegram.org/bot%s/answerPreCheckoutQuery", h.botToken)
+	body, _ := json.Marshal(map[string]any{
+		"pre_checkout_query_id": queryID,
+		"ok":                    true,
+	})
+	resp, err := http.Post(url, "application/json", bytes.NewReader(body))
+	if err != nil {
+		log.Printf("answerPreCheckout: %v", err)
+		return
+	}
+	resp.Body.Close()
+}
+
+// handleSuccessfulPayment начисляет кредиты после оплаты звёздами. payload —
+// "<userID>:<packID>". Идемпотентность по charge_id (см. CreditPurchase):
+// повторный апдатей не начислит дважды.
+func (h *BotHandler) handleSuccessfulPayment(chatID int64, payload, chargeID string) {
+	parts := strings.SplitN(payload, ":", 2)
+	if len(parts) != 2 {
+		log.Printf("payment: bad payload %q", payload)
+		return
+	}
+	userID, err := strconv.ParseInt(parts[0], 10, 64)
+	if err != nil {
+		log.Printf("payment: bad user id in payload %q", payload)
+		return
+	}
+	pack, ok := packByID(parts[1])
+	if !ok {
+		log.Printf("payment: unknown pack in payload %q", payload)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	credited, err := h.users.CreditPurchase(ctx, userID, pack.ID, pack.Credits, pack.Stars, chargeID)
+	if err != nil {
+		log.Printf("payment: credit user %d: %v", userID, err)
+		return
+	}
+	if credited {
+		h.sendMessage(chatID, fmt.Sprintf(
+			"✅ Оплата прошла! Начислено <b>%d</b> распознаваний.\nЗагружай фото — узнаем любой бренд 🔍",
+			pack.Credits,
+		))
+	}
 }
 
 func (h *BotHandler) sendMessage(chatID int64, text string) {

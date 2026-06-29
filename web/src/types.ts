@@ -10,7 +10,8 @@ export type Screen =
   | 'error'
   | 'rate-limit'
   | 'history'
-  | 'discovery';
+  | 'discovery'
+  | 'buy';
 
 export interface StoreLink {
   id: string;
@@ -120,6 +121,21 @@ export interface ApiQuery {
   status: 'pending' | 'processing' | 'done' | 'failed';
   processing_ms: number | null;
   created_at: string;
+}
+
+// ─── Биллинг (Telegram Stars) ───
+export interface ApiPack {
+  id: string;
+  title: string;
+  credits: number;
+  stars: number;
+}
+
+export interface ApiBalance {
+  free_remaining: number;
+  free_limit: number;
+  credits: number;
+  packs: ApiPack[];
 }
 
 // Карточка ленты находок — обезличенный ApiQuery (без user_id) + лайки.

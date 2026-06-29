@@ -12,6 +12,7 @@ type User struct {
 	FirstName   string          `json:"first_name" db:"first_name"`
 	QueriesToday int             `json:"queries_today" db:"queries_today"`
 	QueriesTotal int             `json:"queries_total" db:"queries_total"`
+	Credits      int             `json:"credits" db:"credits"`
 	Preferences  json.RawMessage `json:"preferences" db:"preferences"`
 	Source       string          `json:"source" db:"source"`
 	CreatedAt    time.Time       `json:"created_at" db:"created_at"`

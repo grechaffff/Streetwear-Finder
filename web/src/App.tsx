@@ -20,13 +20,15 @@ import {
   getFeed,
   likeFeedItem,
   unlikeFeedItem,
+  getBalance,
+  createInvoice,
   setToken,
   RateLimitError,
   postFeedback,
   logEvent,
 } from './api/client';
 import { hapticLight, hapticSuccess, shareToTelegram } from './lib/tg';
-import type { ApiFeedItem, ApiQuery, DetectionResult, Screen } from './types';
+import type { ApiFeedItem, ApiPack, ApiQuery, DetectionResult, Screen } from './types';
 
 declare global {
   interface Window {
@@ -37,6 +39,7 @@ declare global {
         expand(): void;
         openTelegramLink(url: string): void;
         openLink?(url: string, opts?: { try_instant_view?: boolean }): void;
+        openInvoice?(url: string, callback?: (status: 'paid' | 'cancelled' | 'failed' | 'pending') => void): void;
         HapticFeedback?: {
           impactOccurred?(style: 'light' | 'medium' | 'heavy' | 'rigid' | 'soft'): void;
           notificationOccurred?(type: 'error' | 'success' | 'warning'): void;
@@ -78,8 +81,10 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState(false);
   const [fromHistory, setFromHistory] = useState(false);
-  const [queriesUsed, setQueriesUsed] = useState(0);
-  const [dailyLimit, setDailyLimit] = useState(0); // приходит с /auth ответа
+  const [dailyLimit, setDailyLimit] = useState(0); // free-лимит/день (0 = безлимит)
+  const [freeRemaining, setFreeRemaining] = useState(0);
+  const [credits, setCredits] = useState(0);
+  const [packs, setPacks] = useState<ApiPack[]>([]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   // previewBrand — бренд из первого Vision-прохода, приходит через SSE на
   // 5-8 секунде. Юзер видит "Stussy найдено ✓" пока бэк дорабатывает retry/style.
@@ -166,9 +171,9 @@ export default function App() {
     }) => {
       clearTimeout(timeout);
       setToken(resp.token);
-      setQueriesUsed(resp.user.queries_today ?? 0);
       setDailyLimit(resp.daily_query_limit ?? 0);
       setAuthLoading(false);
+      void refreshBalance(); // точные free_remaining/кредиты/паки
     };
 
     const onFail = () => {
@@ -281,12 +286,13 @@ export default function App() {
       setLastQuery(query);
       setFeedbackSubmitted(false);
       setFromHistory(false);
-      setQueriesUsed((n) => n + 1);
+      void refreshBalance(); // точный остаток (с учётом возврата за промах)
       if (mapped.confidence >= 50) hapticSuccess();
       setScreen(mapped.confidence < 50 ? 'low-confidence' : 'result');
     } catch (err) {
       if (err instanceof RateLimitError) {
-        setScreen('rate-limit');
+        void refreshBalance();
+        setScreen('buy');
         return;
       }
       setErrorMsg(err instanceof Error ? err.message : 'Неизвестная ошибка');
@@ -364,6 +370,41 @@ export default function App() {
   };
 
   const FEED_PAGE = 24;
+
+  const refreshBalance = async () => {
+    try {
+      const b = await getBalance();
+      setDailyLimit(b.free_limit);
+      setFreeRemaining(b.free_remaining);
+      setCredits(b.credits);
+      setPacks(b.packs ?? []);
+    } catch {
+      // нет бэкенда (mock) — просто не показываем счётчик
+    }
+  };
+
+  const buyPack = async (pack: ApiPack) => {
+    hapticLight();
+    logEvent('buy_click', pack.id);
+    try {
+      const { invoice_link } = await createInvoice(pack.id);
+      const tg = window.Telegram?.WebApp;
+      if (tg?.openInvoice) {
+        tg.openInvoice(invoice_link, (status) => {
+          if (status === 'paid') {
+            hapticSuccess();
+            showToast('Оплата прошла — распознавания начислены');
+            void refreshBalance();
+            setScreen('home');
+          }
+        });
+      } else {
+        showToast('Оплата доступна только внутри Telegram');
+      }
+    } catch {
+      showToast('Не удалось создать счёт');
+    }
+  };
 
   const openDiscovery = async () => {
     logEvent('feed_open');
@@ -463,8 +504,10 @@ export default function App() {
       <UploadCard
         onGalleryPick={() => galleryInputRef.current?.click()}
         onCameraPick={() => cameraInputRef.current?.click()}
-        queriesUsed={queriesUsed}
-        dailyLimit={dailyLimit}
+        freeRemaining={freeRemaining}
+        freeLimit={dailyLimit}
+        credits={credits}
+        onBuy={() => setScreen('buy')}
       />
 
       <button type="button" className="discovery-cta" onClick={openDiscovery}>
@@ -1114,6 +1157,44 @@ export default function App() {
     </AppShell>
   );
 
+  const renderBuy = () => (
+    <AppShell title="Streetwear Finder" subtitle="Распознавания" onBack={() => setScreen('home')}>
+      <section className="error-card">
+        <div className="error-icon">⭐</div>
+        <h2>Докупить распознавания</h2>
+        <p>
+          {freeRemaining > 0
+            ? `Сегодня осталось ${freeRemaining} бесплатных. Можно докупить про запас — кредиты не сгорают.`
+            : 'Бесплатные на сегодня кончились. Докупи за Telegram Stars — кредиты не сгорают, а за «бренд не определён» мы не списываем.'}
+        </p>
+        {credits > 0 && (
+          <p style={{ color: 'var(--accent)', fontWeight: 700, marginTop: 8 }}>
+            На балансе: {credits} распознаваний
+          </p>
+        )}
+      </section>
+
+      <section className="packs-list">
+        {packs.map((p) => {
+          const perUnit = Math.round((p.stars / p.credits) * 10) / 10;
+          return (
+            <button key={p.id} className="pack-card" type="button" onClick={() => buyPack(p)}>
+              <div className="pack-info">
+                <h3>{p.title}</h3>
+                <p>≈ {perUnit} ⭐ за распознавание</p>
+              </div>
+              <span className="pack-price">{p.stars} ⭐</span>
+            </button>
+          );
+        })}
+      </section>
+
+      <p className="upload-hint" style={{ textAlign: 'center' }}>
+        Оплата звёздами Telegram — без карт, в один тап.
+      </p>
+    </AppShell>
+  );
+
   const renderError = () => (
     <AppShell title="Streetwear Finder" subtitle="Ошибка обработки" onBack={() => setScreen('home')}>
       <section className="error-card">
@@ -1175,6 +1256,7 @@ export default function App() {
         {screen === 'rate-limit' && renderRateLimit()}
         {screen === 'history' && renderHistory()}
         {screen === 'discovery' && renderDiscovery()}
+        {screen === 'buy' && renderBuy()}
         {screen === 'error' && renderError()}
       </div>
     </>

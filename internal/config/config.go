@@ -52,7 +52,7 @@ type ClaudeConfig struct {
 
 func Load() (*Config, error) {
 	redisDB, _ := strconv.Atoi(getEnv("REDIS_DB", "0"))
-	dailyLimit, _ := strconv.Atoi(getEnv("DAILY_QUERY_LIMIT", "15"))
+	dailyLimit, _ := strconv.Atoi(getEnv("DAILY_QUERY_LIMIT", "5"))
 
 	cfg := &Config{
 		Server: ServerConfig{

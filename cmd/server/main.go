@@ -84,10 +84,12 @@ func main() {
 	// Services
 	visionSvc := service.NewVisionService(cfg.Claude.APIKey)
 	eventHub := service.NewEventHub()
+	meter := service.NewMeterService(rdb, userRepo, cfg.Server.DailyQueryLimit)
 
 	// Handlers
 	authHandler := handler.NewAuthHandler(userRepo, rdb, cfg.Telegram.BotToken, jwtSecret, cfg.Server.DailyQueryLimit)
-	imageHandler := handler.NewImageHandler(queryRepo, userRepo, visionSvc, s3Client, eventHub)
+	imageHandler := handler.NewImageHandler(queryRepo, userRepo, visionSvc, s3Client, eventHub, meter)
+	billingHandler := handler.NewBillingHandler(cfg.Telegram.BotToken, meter)
 	historyHandler := handler.NewHistoryHandler(queryRepo)
 	feedbackHandler := handler.NewFeedbackHandler(feedbackRepo, metricsRepo)
 	metricsHandler := handler.NewMetricsHandler(metricsRepo)
@@ -144,12 +146,17 @@ func main() {
 			r.Post("/feed/{id}/like", feedHandler.Like)
 			r.Delete("/feed/{id}/like", feedHandler.Unlike)
 
+			// Биллинг: баланс/паки + создание Stars-invoice
+			r.Get("/billing/balance", billingHandler.Balance)
+			r.Post("/billing/invoice", billingHandler.CreateInvoice)
+
 			// Пользовательская обратная связь + продуктовые события
 			r.Post("/feedback", feedbackHandler.Submit)
 			r.Post("/metrics/event", metricsHandler.Log)
 
-			// Анализ с rate limiting (DAILY_QUERY_LIMIT=0 отключает лимит)
-			r.With(middleware.RateLimit(rdb, cfg.Server.DailyQueryLimit)).Post("/image/analyze", imageHandler.Analyze)
+			// Анализ: квота считается внутри хендлера через MeterService
+			// (free дневной → кредиты), за промахи слот возвращается.
+			r.Post("/image/analyze", imageHandler.Analyze)
 		})
 	})
 

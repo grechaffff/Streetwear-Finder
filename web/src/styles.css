@@ -1592,6 +1592,40 @@ button {
 }
 .feedback-skip:hover { color: var(--text-primary); }
 
+/* ─── Покупка распознаваний (Telegram Stars) ─────────────────────────── */
+.packs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pack-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.1s;
+}
+.pack-card:hover { border-color: rgba(183, 255, 60, 0.4); }
+.pack-card:active { transform: scale(0.99); }
+.pack-info h3 { margin: 0; font-size: 16px; font-weight: 700; }
+.pack-info p { margin: 4px 0 0; font-size: 12px; color: var(--text-secondary); }
+.pack-price {
+  flex-shrink: 0;
+  padding: 8px 14px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--bg);
+  background: var(--accent);
+  border-radius: 999px;
+}
+
 /* ─── Лента находок (Discovery) ──────────────────────────────────────── */
 
 .header-actions {

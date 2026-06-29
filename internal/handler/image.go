@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -23,10 +24,11 @@ type ImageHandler struct {
 	vision  *service.VisionService
 	s3      *storage.S3Client
 	hub     *service.EventHub
+	meter   *service.MeterService
 }
 
-func NewImageHandler(queries *repository.QueryRepository, users *repository.UserRepository, vision *service.VisionService, s3 *storage.S3Client, hub *service.EventHub) *ImageHandler {
-	return &ImageHandler{queries: queries, users: users, vision: vision, s3: s3, hub: hub}
+func NewImageHandler(queries *repository.QueryRepository, users *repository.UserRepository, vision *service.VisionService, s3 *storage.S3Client, hub *service.EventHub, meter *service.MeterService) *ImageHandler {
+	return &ImageHandler{queries: queries, users: users, vision: vision, s3: s3, hub: hub, meter: meter}
 }
 
 func (h *ImageHandler) Analyze(w http.ResponseWriter, r *http.Request) {
@@ -57,9 +59,25 @@ func (h *ImageHandler) Analyze(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 2.5 Резервируем слот: бесплатный дневной → кредит. Если ничего нет —
+	// 429 с маркером quota_exhausted, фронт показывает экран покупки. Слот
+	// вернётся в runVision, если бренд не распознан (за промах не списываем).
+	meterKind, ok, err := h.meter.Reserve(r.Context(), userID)
+	if err != nil {
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	if !ok {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusTooManyRequests)
+		json.NewEncoder(w).Encode(map[string]any{"error": "quota_exhausted"})
+		return
+	}
+
 	// 3. Создаём запись со статусом processing
 	q, err := h.queries.Create(r.Context(), userID, "pending")
 	if err != nil {
+		h.meter.Refund(r.Context(), userID, meterKind) // не запустили Vision — вернём слот
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
@@ -91,7 +109,7 @@ func (h *ImageHandler) Analyze(w http.ResponseWriter, r *http.Request) {
 	updateCancel()
 
 	// 5. Запускаем Vision в горутине — запрос возвращается сразу
-	go h.runVision(q.ID, userID, processed)
+	go h.runVision(q.ID, userID, processed, meterKind)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusAccepted)
@@ -103,16 +121,25 @@ func (h *ImageHandler) Analyze(w http.ResponseWriter, r *http.Request) {
 
 // runVision calls Claude Vision and saves the result.
 // If confidence < 50, automatically runs a style-focused second request.
-func (h *ImageHandler) runVision(queryID, userID int64, img *service.ProcessedImage) {
+func (h *ImageHandler) runVision(queryID, userID int64, img *service.ProcessedImage, meterKind service.ReserveKind) {
 	// 60с покрывает Sonnet (10-15с) + retry (10-15с) + style fallback (3-6с)
 	// с большим запасом. 180с было fail-slow — зависшие горутины копились.
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
+	// refundSlot возвращает зарезервированный слот (free-счётчик или кредит),
+	// когда бренд не распознан — за промах юзера не списываем.
+	refundSlot := func() {
+		rctx, rcancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer rcancel()
+		h.meter.Refund(rctx, userID, meterKind)
+	}
+
 	// markFailed — отдельный короткий ctx для записи статуса в БД на случай
 	// когда основной ctx уже expired (Vision таймаутнул). Иначе SetFailed
 	// тоже отвалится и query останется в processing навсегда.
 	markFailed := func() {
+		refundSlot()
 		h.publish(queryID, service.StreamEvent{Phase: "failed"})
 		dbCtx, dbCancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer dbCancel()
@@ -208,6 +235,16 @@ func (h *ImageHandler) runVision(queryID, userID int64, img *service.ProcessedIm
 		log.Printf("save result query %d: %v", queryID, err)
 		markFailed()
 		return
+	}
+
+	// Бренд не определён уверенно (низкая уверенность / unknown) — это «промах»,
+	// слот возвращаем. Результат всё равно сохранён и показан (low-confidence
+	// экран со стилем и аналогами), просто за него не списываем.
+	brand := strings.TrimSpace(strings.ToLower(result.Brand))
+	recognized := result.ConfidenceScore >= 50 &&
+		brand != "" && brand != "unknown" && brand != "неизвестный бренд"
+	if !recognized {
+		refundSlot()
 	}
 
 	if err := h.users.IncrementQueryCount(dbCtx, userID); err != nil {
